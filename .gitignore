@@ -1,0 +1,12 @@
+## macOS
+.DS_Store
+
+## Swift Package Manager and Xcode
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+
+## build.sh output (signed with a local identity, never committed)
+/build/
+/dist/
