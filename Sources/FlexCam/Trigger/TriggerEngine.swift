@@ -78,16 +78,16 @@ final class TriggerEngine: ObservableObject {
     private var streak = 0
     private var releaseStreak = 0
     private var stillSince: Date?
-    private var smoothedMotion: Double?
-    private var poseCandidate: BodybuildingPose?
-    private var poseCandidateCount = 0
+    private var poseVote = PoseVote()
 
     private enum Tuning {
         static let cooldown: TimeInterval = 1.5
         static let confirmSamples = 4  // ~0.4 s of a steady hand sign
         static let releaseSamples = 3
-        static let stillMotion = 0.15  // body sizes per second; leaves room for flexing tremor
-        static let movedMotion = 0.45
+        // Torso lengths per second over a half-second window. Flexing tremor stays well below
+        // `stillMotion`; moving an arm into a new pose easily passes `movedMotion`.
+        static let stillMotion = 0.15
+        static let movedMotion = 0.6
         static let tickFrom = 3
     }
 
@@ -200,9 +200,7 @@ final class TriggerEngine: ObservableObject {
         streak = 0
         releaseStreak = 0
         stillSince = nil
-        smoothedMotion = nil
-        poseCandidate = nil
-        poseCandidateCount = 0
+        poseVote.reset()
         recognizedPose = nil
         progress = 0
         personInView = false
@@ -283,10 +281,10 @@ final class TriggerEngine: ObservableObject {
 
         switch mode {
         case .handSign:
-            confirmSign(sample.peaceSign, cooledDown: cooledDown)
+            confirmSign(sample.peaceSign || sample.handRaised, cooledDown: cooledDown)
         case .flexHold:
             feetInView = sample.feetInView
-            updateRecognizedPose(sample.pose)
+            recognizedPose = poseVote.add(sample.pose)
             handleHold(motion: sample.motion, cooledDown: cooledDown)
         default:
             break
@@ -313,33 +311,18 @@ final class TriggerEngine: ObservableObject {
         }
     }
 
-    /// Classification flickers frame to frame, so a pose only counts after two matching samples.
-    private func updateRecognizedPose(_ pose: BodybuildingPose?) {
-        if pose == poseCandidate {
-            poseCandidateCount += 1
-        } else {
-            poseCandidate = pose
-            poseCandidateCount = 1
-        }
-        if poseCandidateCount >= 2 { recognizedPose = poseCandidate }
-    }
-
     private func handleHold(motion: Double?, cooledDown: Bool) {
         guard let motion else {
             stillSince = nil
-            smoothedMotion = nil
             progress = 0
             return
         }
-        let smoothed = smoothedMotion.map { $0 * 0.5 + motion * 0.5 } ?? motion
-        smoothedMotion = smoothed
-
         if awaitingReset {
-            if smoothed > Tuning.movedMotion { awaitingReset = false }
+            if motion > Tuning.movedMotion { awaitingReset = false }
             progress = 0
             return
         }
-        guard smoothed < Tuning.stillMotion, !onlyRecognizedPoses || recognizedPose != nil else {
+        guard motion < Tuning.stillMotion, !onlyRecognizedPoses || recognizedPose != nil else {
             stillSince = nil
             progress = 0
             return
