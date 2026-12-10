@@ -10,6 +10,11 @@
 	<string>FlexCam</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.daanfenske.flexcam</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>de</string>
+	</array>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

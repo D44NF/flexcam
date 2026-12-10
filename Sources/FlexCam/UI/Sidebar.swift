@@ -4,12 +4,13 @@ struct Sidebar: View {
     @EnvironmentObject private var cameras: CameraManager
     @EnvironmentObject private var engine: TriggerEngine
     @EnvironmentObject private var library: PhotoLibrary
+    @Environment(\.strings) private var s
 
     var body: some View {
         List {
-            Section("Cameras") {
+            Section(s.cameras) {
                 if cameras.feeds.isEmpty {
-                    Text("Looking for cameras")
+                    Text(s.lookingForCameras)
                         .foregroundStyle(.secondary)
                 }
                 ForEach(cameras.feeds) { feed in
@@ -17,7 +18,7 @@ struct Sidebar: View {
                 }
                 if !cameras.feeds.contains(where: { $0.kind == .iPhone }) {
                     Label {
-                        Text("Your iPhone shows up here when it's near this Mac, signed in to the same Apple Account, with Wi-Fi and Bluetooth on.")
+                        Text(s.iPhoneHint)
                     } icon: {
                         Image(systemName: "iphone")
                     }
@@ -26,15 +27,15 @@ struct Sidebar: View {
                 }
             }
 
-            Section(engine.mode.title) {
-                Text(engine.mode.summary)
+            Section(s.modeTitle(engine.mode)) {
+                Text(s.modeSummary(engine.mode))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ModeSettings()
             }
 
-            Section("Output") {
+            Section(s.output) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(library.folder.lastPathComponent)
                     Text((library.folder.deletingLastPathComponent().path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath)
@@ -44,11 +45,11 @@ struct Sidebar: View {
                         .truncationMode(.middle)
                 }
                 HStack {
-                    Button("Change…") { library.chooseFolder() }
-                    Button("Open") { library.openFolder() }
+                    Button(s.change) { library.chooseFolder() }
+                    Button(s.open) { library.openFolder() }
                 }
-                Toggle("Shutter and countdown sounds", isOn: $engine.soundsOn)
-                Toggle("Mirror preview", isOn: $cameras.mirrorPreview)
+                Toggle(s.sounds, isOn: $engine.soundsOn)
+                Toggle(s.mirrorPreview, isOn: $cameras.mirrorPreview)
             }
         }
         .listStyle(.sidebar)
@@ -58,6 +59,7 @@ struct Sidebar: View {
 struct CameraRow: View {
     @ObservedObject var feed: CameraFeed
     @EnvironmentObject private var cameras: CameraManager
+    @Environment(\.strings) private var s
 
     var body: some View {
         let enabled = cameras.isEnabled(feed)
@@ -81,7 +83,7 @@ struct CameraRow: View {
             .buttonStyle(.borderless)
             .foregroundStyle(isDetection ? Theme.gold : Color.secondary)
             .disabled(!enabled)
-            .help("Use this camera for pose and hand-sign detection")
+            .help(s.detectionHelp)
             Toggle("", isOn: Binding(get: { enabled }, set: { cameras.setEnabled($0, for: feed) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
@@ -90,32 +92,34 @@ struct CameraRow: View {
     }
 
     private func subtitle(enabled: Bool, isDetection: Bool) -> String {
-        guard enabled else { return "Off" }
-        if feed.failure != nil { return "Unavailable" }
-        if !feed.isRunning { return "Starting" }
-        return isDetection ? "\(feed.kind.label) · Detection" : feed.kind.label
+        guard enabled else { return s.cameraOff }
+        if feed.failure != nil { return s.cameraUnavailable }
+        if !feed.isRunning { return s.cameraStarting }
+        let kind = s.cameraKind(feed.kind)
+        return isDetection ? "\(kind) · \(s.detection)" : kind
     }
 }
 
 struct ModeSettings: View {
     @EnvironmentObject private var engine: TriggerEngine
+    @Environment(\.strings) private var s
 
     var body: some View {
         switch engine.mode {
         case .instant:
             EmptyView()
         case .timer:
-            Picker("Countdown", selection: $engine.timerSeconds) {
+            Picker(s.countdown, selection: $engine.timerSeconds) {
                 ForEach([3, 5, 10, 15], id: \.self) { Text("\($0) s").tag($0) }
             }
         case .routine:
-            Picker("Routine", selection: $engine.routinePreset) {
-                ForEach(RoutinePreset.allCases) { Text($0.title).tag($0) }
+            Picker(s.routine, selection: $engine.routinePreset) {
+                ForEach(RoutinePreset.allCases) { Text(s.routineTitle($0)).tag($0) }
             }
-            Picker("Time per pose", selection: $engine.routineSeconds) {
+            Picker(s.timePerPose, selection: $engine.routineSeconds) {
                 ForEach([3, 5, 8, 10], id: \.self) { Text("\($0) s").tag($0) }
             }
-            Toggle("Call out poses", isOn: $engine.voiceOn)
+            Toggle(s.callOutPoses, isOn: $engine.voiceOn)
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(Array(engine.routinePreset.poses.enumerated()), id: \.offset) { index, pose in
                     HStack(spacing: 8) {
@@ -131,15 +135,15 @@ struct ModeSettings: View {
             .font(.callout)
             .padding(.vertical, 4)
         case .handSign:
-            Picker("Countdown", selection: $engine.signCountdown) {
-                ForEach([0, 3, 5, 10], id: \.self) { Text($0 == 0 ? "None" : "\($0) s").tag($0) }
+            Picker(s.countdown, selection: $engine.signCountdown) {
+                ForEach([0, 3, 5, 10], id: \.self) { Text($0 == 0 ? s.noCountdown : "\($0) s").tag($0) }
             }
         case .flexHold:
-            Picker("Hold for", selection: $engine.holdSeconds) {
+            Picker(s.holdFor, selection: $engine.holdSeconds) {
                 ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { Text("\($0.formatted()) s").tag($0) }
             }
-            Toggle("Only recognized poses", isOn: $engine.onlyRecognizedPoses)
-            Text("Recognizes double biceps, lat spreads, side chest, abs and thighs, most muscular and relaxed poses, front and back. Photos of a recognized pose are named after it.")
+            Toggle(s.onlyRecognizedPoses, isOn: $engine.onlyRecognizedPoses)
+            Text(s.recognitionNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

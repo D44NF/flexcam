@@ -24,29 +24,12 @@ enum BodybuildingPose: String, CaseIterable, Identifiable {
         case .favoriteClassic: "Favorite classic pose"
         }
     }
-
-    /// What the voice calls out, phrased like a judge.
-    var callout: String {
-        switch self {
-        case .sideRelaxed: "Quarter turn. Side relaxed"
-        case .backRelaxed, .backDoubleBiceps, .backLatSpread: "Turn around. \(title)"
-        default: title
-        }
-    }
 }
 
 enum RoutinePreset: String, CaseIterable, Identifiable {
     case bodybuilding, classicPhysique, checkIn
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .bodybuilding: "Bodybuilding mandatories"
-        case .classicPhysique: "Classic Physique"
-        case .checkIn: "Progress check-in"
-        }
-    }
 
     var poses: [BodybuildingPose] {
         switch self {

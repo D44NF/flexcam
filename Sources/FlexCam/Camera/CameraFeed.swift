@@ -20,14 +20,6 @@ enum CameraKind {
         }
     }
 
-    var label: String {
-        switch self {
-        case .builtIn: "Built-in"
-        case .external: "External"
-        case .iPhone: "iPhone"
-        }
-    }
-
     var sortOrder: Int {
         switch self {
         case .builtIn: 0
@@ -74,7 +66,7 @@ final class CameraFeed: NSObject, ObservableObject, Identifiable {
             forName: .AVCaptureSessionRuntimeError, object: session, queue: .main
         ) { [weak self] note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? Error
-            self?.failure = error?.localizedDescription ?? "The camera stopped."
+            self?.failure = error?.localizedDescription ?? Strings.current.cameraStopped
             self?.isRunning = false
         }
     }
@@ -190,7 +182,7 @@ extension CameraFeed: AVCaptureVideoDataOutputSampleBufferDelegate {
 private enum FeedError: LocalizedError {
     case inputRejected
 
-    var errorDescription: String? { "This camera is busy or not supported." }
+    var errorDescription: String? { Strings.current.cameraBusy }
 }
 
 private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {

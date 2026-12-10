@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var cameras: CameraManager
     @EnvironmentObject private var library: PhotoLibrary
+    @Environment(\.strings) private var s
 
     var body: some View {
         NavigationSplitView {
@@ -18,19 +19,14 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("FlexCam")
-            .navigationSubtitle(subtitle)
+            .navigationSubtitle(s.camerasLive(cameras.activeFeeds.count))
         }
         .frame(minWidth: 1000, minHeight: 640)
-        .alert("Something went wrong", isPresented: errorShown) {
-            Button("OK") {}
+        .alert(s.errorTitle, isPresented: errorShown) {
+            Button(s.ok) {}
         } message: {
             Text(library.lastError ?? "")
         }
-    }
-
-    private var subtitle: String {
-        let live = cameras.activeFeeds.count
-        return live == 1 ? "1 camera live" : "\(live) cameras live"
     }
 
     private var errorShown: Binding<Bool> {
@@ -41,6 +37,7 @@ struct ContentView: View {
 struct StageView: View {
     @EnvironmentObject private var cameras: CameraManager
     @EnvironmentObject private var engine: TriggerEngine
+    @Environment(\.strings) private var s
     @State private var flashOpacity = 0.0
 
     var body: some View {
@@ -55,20 +52,20 @@ struct StageView: View {
                 CountdownOverlay()
             }
             .overlay(alignment: .top) {
-                if let line = engine.statusLine {
-                    StatusPill(text: line, live: engine.isWatching || engine.isBusy)
+                if let status = engine.status {
+                    StatusPill(text: s.status(status), live: engine.isWatching || engine.isBusy)
                         .padding(.top, 18)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: engine.statusLine)
+            .animation(.easeOut(duration: 0.2), value: engine.status)
 
             ControlBar()
         }
         .background(Theme.stage)
         .onChange(of: engine.flashCount) { flash() }
         .background {
-            Button("Stop") { engine.cancelAll() }
+            Button(s.stop) { engine.cancelAll() }
                 .keyboardShortcut(.cancelAction)
                 .frame(width: 0, height: 0)
                 .opacity(0)
@@ -134,17 +131,16 @@ struct StatusPill: View {
 
 struct EmptyStage: View {
     @EnvironmentObject private var cameras: CameraManager
+    @Environment(\.strings) private var s
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "web.camera")
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
-            Text(cameras.feeds.isEmpty ? "Looking for cameras" : "No camera is on")
+            Text(cameras.feeds.isEmpty ? s.lookingForCameras : s.noCameraOn)
                 .font(.title3.weight(.semibold))
-            Text(cameras.feeds.isEmpty
-                 ? "Connect a webcam or bring your iPhone close to the Mac."
-                 : "Turn on a camera in the sidebar.")
+            Text(cameras.feeds.isEmpty ? s.connectCameraHint : s.turnOnCameraHint)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -152,16 +148,18 @@ struct EmptyStage: View {
 }
 
 struct PermissionView: View {
+    @Environment(\.strings) private var s
+
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "video.slash")
                 .font(.system(size: 40))
                 .foregroundStyle(.secondary)
-            Text("FlexCam needs camera access")
+            Text(s.permissionTitle)
                 .font(.title2.weight(.semibold))
-            Text("Allow FlexCam under Privacy & Security › Camera, then reopen the app.")
+            Text(s.permissionBody)
                 .foregroundStyle(.secondary)
-            Button("Open Camera Settings") {
+            Button(s.openCameraSettings) {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
             }
             .controlSize(.large)

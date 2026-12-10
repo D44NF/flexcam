@@ -6,6 +6,7 @@ struct FlexCamApp: App {
     @StateObject private var cameras: CameraManager
     @StateObject private var library: PhotoLibrary
     @StateObject private var engine: TriggerEngine
+    @StateObject private var language = LanguageSettings()
 
     init() {
         let cameras = CameraManager()
@@ -21,6 +22,7 @@ struct FlexCamApp: App {
                 .environmentObject(cameras)
                 .environmentObject(library)
                 .environmentObject(engine)
+                .environment(\.strings, language.strings)
                 .preferredColorScheme(.dark)
                 .tint(Theme.gold)
                 .task { await cameras.start() }
@@ -29,12 +31,18 @@ struct FlexCamApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandMenu("Mode") {
+            CommandMenu(language.strings.modeMenu) {
                 ForEach(Array(TriggerMode.allCases.enumerated()), id: \.element) { index, mode in
-                    Button(mode.title) { engine.mode = mode }
+                    Button(language.strings.modeTitle(mode)) { engine.mode = mode }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
             }
+        }
+
+        Settings {
+            SettingsView()
+                .environmentObject(language)
+                .environment(\.strings, language.strings)
         }
     }
 }

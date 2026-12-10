@@ -76,7 +76,7 @@ final class PhotoLibrary: ObservableObject {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.directoryURL = folder
-        panel.prompt = "Use Folder"
+        panel.prompt = Strings.current.useFolder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         folder = url
         UserDefaults.standard.set(url.path, forKey: Self.folderKey)

@@ -55,6 +55,7 @@ struct GridFit {
 struct CameraTile: View {
     @ObservedObject var feed: CameraFeed
     @EnvironmentObject private var cameras: CameraManager
+    @Environment(\.strings) private var s
     let isDetectionSource: Bool
     let watching: Bool
     let mirrored: Bool
@@ -84,7 +85,7 @@ struct CameraTile: View {
         }
         .overlay(alignment: .topTrailing) {
             if isDetectionSource {
-                Label("Detection", systemImage: "viewfinder")
+                Label(s.detection, systemImage: "viewfinder")
                     .font(.system(size: 11, weight: .semibold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
@@ -99,8 +100,8 @@ struct CameraTile: View {
                 .strokeBorder(lit ? Theme.gold : Theme.hairline, lineWidth: lit ? 2 : 1)
         }
         .contextMenu {
-            Button("Use for Detection") { cameras.useForDetection(feed) }
-            Button("Turn Off") { cameras.setEnabled(false, for: feed) }
+            Button(s.useForDetection) { cameras.useForDetection(feed) }
+            Button(s.turnOff) { cameras.setEnabled(false, for: feed) }
         }
     }
 }
