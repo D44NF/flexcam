@@ -38,6 +38,12 @@ struct FlexCamApp: App {
                 }
             }
         }
+
+        Settings {
+            SettingsView()
+                .environmentObject(language)
+                .environment(\.strings, language.strings)
+        }
     }
 }
 
