@@ -1,0 +1,29 @@
+import XCTest
+@testable import FlexCam
+
+final class StringsTests: XCTestCase {
+    func testStatusMessagesInBothLanguages() {
+        XCTAssertEqual(Strings.english.status(.routineProgress(pose: 2, of: 8)), "Pose 2 of 8")
+        XCTAssertEqual(Strings.german.status(.routineProgress(pose: 2, of: 8)), "Pose 2 von 8")
+        XCTAssertEqual(Strings.english.status(.holdPose(.frontDoubleBiceps)), "Front double biceps. Hold it")
+        XCTAssertEqual(Strings.german.status(.holdPose(.frontDoubleBiceps)), "Front double biceps. Halten")
+    }
+
+    func testPeaceSignWithoutCountdownSaysItShootsRightAway() {
+        XCTAssertEqual(Strings.english.status(.showPeaceSign(countdown: 0)), "Show a peace sign to take a photo")
+        XCTAssertEqual(Strings.german.status(.showPeaceSign(countdown: 5)), "Zeig ein Peace-Zeichen für einen 5-Sekunden-Countdown")
+    }
+
+    func testPluralsAndCallouts() {
+        XCTAssertEqual(Strings.english.camerasLive(1), "1 camera live")
+        XCTAssertEqual(Strings.german.camerasLive(3), "3 Kameras aktiv")
+        XCTAssertEqual(Strings.english.callout(.backLatSpread), "Turn around. Back lat spread")
+        XCTAssertEqual(Strings.german.callout(.sideRelaxed), "Vierteldrehung. Side relaxed")
+    }
+
+    func testExplicitLanguagesIgnoreTheSystemLanguage() {
+        XCTAssertEqual(AppLanguage.german.resolved, .german)
+        XCTAssertEqual(AppLanguage.english.resolved, .english)
+        XCTAssertNotEqual(AppLanguage.system.resolved, .system)
+    }
+}
