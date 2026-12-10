@@ -7,18 +7,49 @@ struct Sidebar: View {
     @Environment(\.strings) private var s
 
     var body: some View {
+        SidebarLayout(
+            searching: cameras.feeds.isEmpty,
+            showsIPhoneHint: !cameras.feeds.contains(where: { $0.kind == .iPhone }),
+            mode: engine.mode,
+            folder: library.folder,
+            soundsOn: $engine.soundsOn,
+            mirrorPreview: $cameras.mirrorPreview,
+            onChangeFolder: library.chooseFolder,
+            onOpenFolder: library.openFolder
+        ) {
+            ForEach(cameras.feeds) { feed in
+                CameraRow(feed: feed)
+            }
+        } modeSettings: {
+            ModeSettings()
+        }
+    }
+}
+
+struct SidebarLayout<CameraRows: View, ModeSettingsContent: View>: View {
+    let searching: Bool
+    let showsIPhoneHint: Bool
+    let mode: TriggerMode
+    let folder: URL
+    @Binding var soundsOn: Bool
+    @Binding var mirrorPreview: Bool
+    let onChangeFolder: () -> Void
+    let onOpenFolder: () -> Void
+    @ViewBuilder let cameraRows: CameraRows
+    @ViewBuilder let modeSettings: ModeSettingsContent
+    @Environment(\.strings) private var s
+
+    var body: some View {
         List {
             Section(s.cameras) {
-                if cameras.feeds.isEmpty {
+                if searching {
                     Text(s.lookingForCameras)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(cameras.feeds) { feed in
-                    CameraRow(feed: feed)
-                }
-                if !cameras.feeds.contains(where: { $0.kind == .iPhone }) {
+                cameraRows
+                if showsIPhoneHint {
                     Label {
-                        Text(s.iPhoneHint)
+                        Text(s.iPhoneHint).lineLimit(nil)
                     } icon: {
                         Image(systemName: "iphone")
                     }
@@ -27,29 +58,31 @@ struct Sidebar: View {
                 }
             }
 
-            Section(s.modeTitle(engine.mode)) {
-                Text(s.modeSummary(engine.mode))
+            Section(s.modeTitle(mode)) {
+                // Sidebar rows default to one line; these descriptions need to wrap.
+                Text(s.modeSummary(mode))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
-                ModeSettings()
+                modeSettings
             }
 
             Section(s.output) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(library.folder.lastPathComponent)
-                    Text((library.folder.deletingLastPathComponent().path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath)
+                    Text(folder.lastPathComponent)
+                    Text((folder.deletingLastPathComponent().path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 HStack {
-                    Button(s.change) { library.chooseFolder() }
-                    Button(s.open) { library.openFolder() }
+                    Button(s.change, action: onChangeFolder)
+                    Button(s.open, action: onOpenFolder)
                 }
-                Toggle(s.sounds, isOn: $engine.soundsOn)
-                Toggle(s.mirrorPreview, isOn: $cameras.mirrorPreview)
+                Toggle(s.sounds, isOn: $soundsOn)
+                Toggle(s.mirrorPreview, isOn: $mirrorPreview)
             }
         }
         .listStyle(.sidebar)
@@ -64,31 +97,14 @@ struct CameraRow: View {
     var body: some View {
         let enabled = cameras.isEnabled(feed)
         let isDetection = enabled && cameras.detectionFeed?.id == feed.id
-        HStack(spacing: 10) {
-            Image(systemName: feed.kind.symbol)
-                .frame(width: 20)
-                .foregroundStyle(enabled ? Theme.gold : Color.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(feed.name).lineLimit(1)
-                Text(subtitle(enabled: enabled, isDetection: isDetection))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 4)
-            Button {
-                cameras.useForDetection(feed)
-            } label: {
-                Image(systemName: isDetection ? "viewfinder.circle.fill" : "viewfinder.circle")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(isDetection ? Theme.gold : Color.secondary)
-            .disabled(!enabled)
-            .help(s.detectionHelp)
-            Toggle("", isOn: Binding(get: { enabled }, set: { cameras.setEnabled($0, for: feed) }))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
-        }
+        CameraRowContent(
+            name: feed.name,
+            symbol: feed.kind.symbol,
+            subtitle: subtitle(enabled: enabled, isDetection: isDetection),
+            enabled: Binding(get: { enabled }, set: { cameras.setEnabled($0, for: feed) }),
+            isDetection: isDetection,
+            onUseForDetection: { cameras.useForDetection(feed) }
+        )
     }
 
     private func subtitle(enabled: Bool, isDetection: Bool) -> String {
@@ -97,6 +113,42 @@ struct CameraRow: View {
         if !feed.isRunning { return s.cameraStarting }
         let kind = s.cameraKind(feed.kind)
         return isDetection ? "\(kind) · \(s.detection)" : kind
+    }
+}
+
+struct CameraRowContent: View {
+    let name: String
+    let symbol: String
+    let subtitle: String
+    @Binding var enabled: Bool
+    let isDetection: Bool
+    let onUseForDetection: () -> Void
+    @Environment(\.strings) private var s
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .frame(width: 20)
+                .foregroundStyle(enabled ? Theme.gold : Color.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).lineLimit(1)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            Button(action: onUseForDetection) {
+                Image(systemName: isDetection ? "viewfinder.circle.fill" : "viewfinder.circle")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(isDetection ? Theme.gold : Color.secondary)
+            .disabled(!enabled)
+            .help(s.detectionHelp)
+            Toggle("", isOn: $enabled)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+        }
     }
 }
 
@@ -146,6 +198,7 @@ struct ModeSettings: View {
             Text(s.recognitionNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

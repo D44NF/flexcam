@@ -1,13 +1,30 @@
 import SwiftUI
 
 struct ControlBar: View {
+    @EnvironmentObject private var engine: TriggerEngine
+
+    var body: some View {
+        ControlBarLayout {
+            ModePicker(selection: $engine.mode)
+        } shutter: {
+            ShutterButton()
+        } shots: {
+            Filmstrip()
+        }
+    }
+}
+
+/// Modes on the left, shutter centered, recent shots on the right.
+struct ControlBarLayout<Modes: View, Shutter: View, Shots: View>: View {
+    @ViewBuilder let modes: Modes
+    @ViewBuilder let shutter: Shutter
+    @ViewBuilder let shots: Shots
+
     var body: some View {
         HStack(spacing: 24) {
-            ModePicker()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ShutterButton()
-            Filmstrip()
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            modes.frame(maxWidth: .infinity, alignment: .leading)
+            shutter
+            shots.frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -19,16 +36,16 @@ struct ControlBar: View {
 }
 
 struct ModePicker: View {
-    @EnvironmentObject private var engine: TriggerEngine
+    @Binding var selection: TriggerMode
     @Environment(\.strings) private var s
     private let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: 3)
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
             ForEach(TriggerMode.allCases) { mode in
-                let selected = engine.mode == mode
+                let selected = selection == mode
                 Button {
-                    engine.mode = mode
+                    selection = mode
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: mode.symbol)
@@ -61,13 +78,35 @@ struct ShutterButton: View {
     @Environment(\.strings) private var s
 
     var body: some View {
+        ShutterControl(
+            mode: engine.mode,
+            active: engine.isBusy || engine.isWatching,
+            progress: engine.progress,
+            caption: s.shutter(engine.shutterAction),
+            enabled: !cameras.activeFeeds.isEmpty,
+            action: engine.shutter
+        )
+    }
+}
+
+struct ShutterControl: View {
+    let mode: TriggerMode
+    /// A countdown, routine or detection is running, so the shutter shows a stop square.
+    let active: Bool
+    let progress: Double
+    let caption: String
+    let enabled: Bool
+    let action: () -> Void
+    @Environment(\.strings) private var s
+
+    var body: some View {
         VStack(spacing: 6) {
-            Button(action: engine.shutter) {
+            Button(action: action) {
                 ZStack {
                     Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 4)
                     Circle()
                         .inset(by: 2)
-                        .trim(from: 0, to: engine.progress)
+                        .trim(from: 0, to: progress)
                         .stroke(Theme.gold, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     core
@@ -77,18 +116,18 @@ struct ShutterButton: View {
             }
             .buttonStyle(ShutterStyle())
             .keyboardShortcut(.space, modifiers: [])
-            .disabled(cameras.activeFeeds.isEmpty)
-            .animation(.linear(duration: 0.12), value: engine.progress)
+            .disabled(!enabled)
+            .animation(.linear(duration: 0.12), value: progress)
             .help(s.spaceKey)
 
-            Text(s.shutter(engine.shutterAction))
+            Text(caption)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder private var core: some View {
-        if engine.isBusy || engine.isWatching {
+        if active {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Theme.gold)
                 .frame(width: 26, height: 26)
@@ -97,8 +136,8 @@ struct ShutterButton: View {
                 .fill(Color.white)
                 .padding(9)
                 .overlay {
-                    if engine.mode != .instant {
-                        Image(systemName: engine.mode.symbol)
+                    if mode != .instant {
+                        Image(systemName: mode.symbol)
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(.black.opacity(0.7))
                     }
@@ -124,35 +163,44 @@ struct Filmstrip: View {
     @State private var selected: Moment?
 
     var body: some View {
+        FilmstripContent(moments: library.moments, onSelect: { selected = $0 }, onOpenFolder: library.openFolder)
+            .sheet(item: $selected) { moment in
+                MomentDetail(moment: moment)
+                    .environmentObject(library)
+                    .environment(\.strings, s)
+            }
+    }
+}
+
+struct FilmstripContent: View {
+    let moments: [Moment]
+    let onSelect: (Moment) -> Void
+    let onOpenFolder: () -> Void
+    @Environment(\.strings) private var s
+
+    var body: some View {
         HStack(spacing: 12) {
-            if library.moments.isEmpty {
+            if moments.isEmpty {
                 Text(s.shotsLandHere)
                     .font(.callout)
                     .foregroundStyle(.tertiary)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(library.moments) { moment in
+                        ForEach(moments) { moment in
                             MomentThumb(moment: moment)
-                                .onTapGesture { selected = moment }
+                                .onTapGesture { onSelect(moment) }
                                 .help(moment.label ?? moment.date.formatted(date: .omitted, time: .standard))
                         }
                     }
                 }
                 .frame(maxWidth: 380, maxHeight: 64)
             }
-            Button {
-                library.openFolder()
-            } label: {
+            Button(action: onOpenFolder) {
                 Image(systemName: "folder").font(.system(size: 15))
             }
             .buttonStyle(.borderless)
             .help(s.openPhotoFolder)
-        }
-        .sheet(item: $selected) { moment in
-            MomentDetail(moment: moment)
-                .environmentObject(library)
-                .environment(\.strings, s)
         }
     }
 }

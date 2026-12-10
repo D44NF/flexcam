@@ -4,23 +4,33 @@ import SwiftUI
 struct CameraGrid: View {
     @EnvironmentObject private var cameras: CameraManager
     @EnvironmentObject private var engine: TriggerEngine
+
+    var body: some View {
+        let detectionID = engine.mode.isAutomatic ? cameras.detectionFeed?.id : nil
+        TileGrid(items: cameras.activeFeeds) { feed in
+            CameraTile(
+                feed: feed,
+                isDetectionSource: feed.id == detectionID,
+                watching: engine.isWatching,
+                mirrored: cameras.mirrorPreview
+            )
+        }
+    }
+}
+
+/// Lays out equally sized 16:9 tiles as large as the space allows.
+struct TileGrid<Item: Identifiable, Tile: View>: View {
+    let items: [Item]
+    @ViewBuilder let tile: (Item) -> Tile
     private let spacing: CGFloat = 12
 
     var body: some View {
-        let feeds = cameras.activeFeeds
-        let detectionID = engine.mode.isAutomatic ? cameras.detectionFeed?.id : nil
         GeometryReader { geo in
-            let fit = GridFit(count: feeds.count, in: geo.size, spacing: spacing)
+            let fit = GridFit(count: items.count, in: geo.size, spacing: spacing)
             let columns = Array(repeating: GridItem(.fixed(fit.tile.width), spacing: spacing), count: fit.columns)
             LazyVGrid(columns: columns, spacing: spacing) {
-                ForEach(feeds) { feed in
-                    CameraTile(
-                        feed: feed,
-                        isDetectionSource: feed.id == detectionID,
-                        watching: engine.isWatching,
-                        mirrored: cameras.mirrorPreview
-                    )
-                    .frame(width: fit.tile.width, height: fit.tile.height)
+                ForEach(items) { item in
+                    tile(item).frame(width: fit.tile.width, height: fit.tile.height)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -60,11 +70,13 @@ struct CameraTile: View {
     let watching: Bool
     let mirrored: Bool
 
-    private var lit: Bool { isDetectionSource && watching }
-
     var body: some View {
-        ZStack {
-            Theme.tile
+        CameraTileFrame(
+            name: feed.name,
+            symbol: feed.kind.symbol,
+            isDetectionSource: isDetectionSource,
+            lit: isDetectionSource && watching
+        ) {
             CameraPreview(session: feed.session, mirrored: mirrored, isRunning: feed.isRunning)
             if let failure = feed.failure {
                 Label(failure, systemImage: "exclamationmark.triangle")
@@ -75,8 +87,29 @@ struct CameraTile: View {
                 ProgressView().controlSize(.small)
             }
         }
+        .contextMenu {
+            Button(s.useForDetection) { cameras.useForDetection(feed) }
+            Button(s.turnOff) { cameras.setEnabled(false, for: feed) }
+        }
+    }
+}
+
+/// The tile chrome: name chip, detection badge, rounded frame. The picture comes from `content`.
+struct CameraTileFrame<Content: View>: View {
+    let name: String
+    let symbol: String
+    let isDetectionSource: Bool
+    let lit: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.strings) private var s
+
+    var body: some View {
+        ZStack {
+            Theme.tile
+            content
+        }
         .overlay(alignment: .bottomLeading) {
-            Label(feed.name, systemImage: feed.kind.symbol)
+            Label(name, systemImage: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -98,10 +131,6 @@ struct CameraTile: View {
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(lit ? Theme.gold : Theme.hairline, lineWidth: lit ? 2 : 1)
-        }
-        .contextMenu {
-            Button(s.useForDetection) { cameras.useForDetection(feed) }
-            Button(s.turnOff) { cameras.setEnabled(false, for: feed) }
         }
     }
 }
