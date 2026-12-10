@@ -240,7 +240,7 @@ final class TriggerEngine: ObservableObject {
         routineProgress = Progress(taken: 0, total: poses.count)
         for (index, pose) in poses.enumerated() {
             cue = pose
-            speak(pose.callout)
+            speak(Strings.current.callout(pose))
             guard await runCountdown(routineSeconds) else { return }
             await capture(label: pose.title)
             routineProgress?.taken = index + 1
@@ -248,7 +248,7 @@ final class TriggerEngine: ObservableObject {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled { return }
         }
-        speak("Routine done. Great work")
+        speak(Strings.current.routineDone)
     }
 
     private func capture(label: String?) async {
@@ -270,7 +270,7 @@ final class TriggerEngine: ObservableObject {
         guard voiceOn else { return }
         speech.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.voice = AVSpeechSynthesisVoice(language: Strings.current.voiceLanguage)
         speech.speak(utterance)
     }
 
