@@ -41,28 +41,21 @@ struct StageView: View {
     @State private var flashOpacity = 0.0
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                if cameras.activeFeeds.isEmpty {
-                    EmptyStage()
-                } else {
-                    CameraGrid()
-                }
-                Color.white.opacity(flashOpacity).allowsHitTesting(false)
-                CountdownOverlay()
+        StageLayout(
+            status: engine.status,
+            live: engine.isWatching || engine.isBusy,
+            cue: engine.cue,
+            countdown: engine.countdown,
+            flashOpacity: flashOpacity
+        ) {
+            if cameras.activeFeeds.isEmpty {
+                EmptyStage()
+            } else {
+                CameraGrid()
             }
-            .overlay(alignment: .top) {
-                if let status = engine.status {
-                    StatusPill(text: s.status(status), live: engine.isWatching || engine.isBusy)
-                        .padding(.top, 18)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-            }
-            .animation(.easeOut(duration: 0.2), value: engine.status)
-
+        } controls: {
             ControlBar()
         }
-        .background(Theme.stage)
         .onChange(of: engine.flashCount) { flash() }
         .background {
             Button(s.stop) { engine.cancelAll() }
@@ -81,12 +74,46 @@ struct StageView: View {
     }
 }
 
-struct CountdownOverlay: View {
-    @EnvironmentObject private var engine: TriggerEngine
+/// The stage arrangement: camera area with flash, countdown and status on top, controls below.
+struct StageLayout<Cameras: View, Controls: View>: View {
+    let status: StatusMessage?
+    let live: Bool
+    let cue: BodybuildingPose?
+    let countdown: Int?
+    let flashOpacity: Double
+    @ViewBuilder let cameras: Cameras
+    @ViewBuilder let controls: Controls
+    @Environment(\.strings) private var s
 
     var body: some View {
         VStack(spacing: 0) {
-            if let cue = engine.cue {
+            ZStack {
+                cameras
+                Color.white.opacity(flashOpacity).allowsHitTesting(false)
+                CountdownOverlay(cue: cue, countdown: countdown)
+            }
+            .overlay(alignment: .top) {
+                if let status {
+                    StatusPill(text: s.status(status), live: live)
+                        .padding(.top, 18)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: status)
+
+            controls
+        }
+        .background(Theme.stage)
+    }
+}
+
+struct CountdownOverlay: View {
+    let cue: BodybuildingPose?
+    let countdown: Int?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let cue {
                 Text(cue.title.uppercased())
                     .font(Theme.display(54))
                     .foregroundStyle(Theme.gold)
@@ -94,8 +121,8 @@ struct CountdownOverlay: View {
                     .id(cue)
                     .transition(.opacity.combined(with: .scale(scale: 0.92)))
             }
-            if let value = engine.countdown {
-                Text("\(value)")
+            if let countdown {
+                Text("\(countdown)")
                     .font(Theme.display(220))
                     .monospacedDigit()
                     .foregroundStyle(.white)
@@ -103,8 +130,8 @@ struct CountdownOverlay: View {
             }
         }
         .shadow(color: .black.opacity(0.6), radius: 24)
-        .animation(.snappy(duration: 0.3), value: engine.countdown)
-        .animation(.snappy(duration: 0.3), value: engine.cue)
+        .animation(.snappy(duration: 0.3), value: countdown)
+        .animation(.snappy(duration: 0.3), value: cue)
         .padding(40)
         .allowsHitTesting(false)
     }
