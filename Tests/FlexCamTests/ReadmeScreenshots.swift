@@ -1,0 +1,232 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import FlexCam
+
+/// Renders the README screenshots from the real views, with placeholder art instead of camera frames
+/// and generic camera names. Skipped unless FLEXCAM_SCREENSHOTS_DIR is set
+/// (see scripts/render-readme-screenshots.sh).
+@MainActor
+final class ReadmeScreenshots: XCTestCase {
+    private let windowSize = CGSize(width: 1280, height: 780)
+
+    func testRenderScreenshots() throws {
+        guard let directory = ProcessInfo.processInfo.environment["FLEXCAM_SCREENSHOTS_DIR"] else {
+            throw XCTSkip("Set FLEXCAM_SCREENSHOTS_DIR to render the README screenshots.")
+        }
+        _ = NSApplication.shared
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for scenario in Scenario.allCases {
+            try render(scenario, to: output.appendingPathComponent("stage-\(scenario.rawValue).png"))
+        }
+    }
+
+    // MARK: Scenarios
+
+    enum Scenario: String, CaseIterable {
+        case routine
+        case flexHold = "flex-hold"
+
+        var mode: TriggerMode { self == .routine ? .routine : .flexHold }
+        var status: StatusMessage {
+            self == .routine ? .routineProgress(pose: 1, of: 8) : .holdPose(.frontDoubleBiceps)
+        }
+        var cue: BodybuildingPose? { self == .routine ? .frontDoubleBiceps : nil }
+        var countdown: Int? { self == .routine ? 3 : nil }
+        var progress: Double { self == .routine ? 0 : 0.65 }
+        var shutter: ShutterAction { self == .routine ? .cancel : .stopWatching }
+    }
+
+    private struct FixtureCamera: Identifiable {
+        let id: String
+        let name: String
+        let symbol: String
+        let figure: String
+        let portrait: Bool
+    }
+
+    private let cameras = [
+        FixtureCamera(id: "mac", name: "FaceTime HD Camera", symbol: "laptopcomputer", figure: "figure.arms.open", portrait: false),
+        FixtureCamera(id: "phone", name: "iPhone Camera", symbol: "iphone", figure: "figure.arms.open", portrait: true),
+        FixtureCamera(id: "usb", name: "USB Webcam", symbol: "web.camera", figure: "figure.stand", portrait: false),
+    ]
+
+    // MARK: Views
+
+    private func window(_ scenario: Scenario, engine: TriggerEngine) -> some View {
+        let s = Strings.english
+        return HStack(spacing: 0) {
+            SidebarLayout(
+                searching: false,
+                showsIPhoneHint: false,
+                mode: scenario.mode,
+                folder: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Pictures/FlexCam"),
+                soundsOn: .constant(true),
+                mirrorPreview: .constant(true),
+                onChangeFolder: {},
+                onOpenFolder: {}
+            ) {
+                ForEach(cameras) { camera in
+                    let detection = camera.id == "mac"
+                    CameraRowContent(
+                        name: camera.name,
+                        symbol: camera.symbol,
+                        subtitle: detection ? "Built-in · Detection" : (camera.id == "phone" ? "iPhone" : "External"),
+                        enabled: .constant(true),
+                        isDetection: detection,
+                        onUseForDetection: {}
+                    )
+                }
+            } modeSettings: {
+                ModeSettings()
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color(white: 0.115))
+            .frame(width: 290)
+
+            Rectangle().fill(Color.black).frame(width: 1)
+
+            StageLayout(
+                status: scenario.status,
+                live: true,
+                cue: scenario.cue,
+                countdown: scenario.countdown,
+                flashOpacity: 0
+            ) {
+                TileGrid(items: cameras) { camera in
+                    CameraTileFrame(
+                        name: camera.name,
+                        symbol: camera.symbol,
+                        isDetectionSource: scenario.mode.isAutomatic && camera.id == "mac",
+                        lit: scenario.mode.isAutomatic && camera.id == "mac"
+                    ) {
+                        PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                    }
+                }
+            } controls: {
+                ControlBarLayout {
+                    ModePicker(selection: .constant(scenario.mode))
+                } shutter: {
+                    ShutterControl(
+                        mode: scenario.mode,
+                        active: true,
+                        progress: scenario.progress,
+                        caption: s.shutter(scenario.shutter),
+                        enabled: true,
+                        action: {}
+                    )
+                } shots: {
+                    FilmstripContent(moments: fixtureMoments(), onSelect: { _ in }, onOpenFolder: {})
+                }
+            }
+        }
+        .environmentObject(engine)
+        .environment(\.strings, s)
+        .environment(\.colorScheme, .dark)
+        .frame(width: windowSize.width, height: windowSize.height)
+    }
+
+    private func fixtureMoments() -> [Moment] {
+        let figures = ["figure.arms.open", "figure.stand", "figure.arms.open", "figure.stand"]
+        return figures.enumerated().map { index, figure in
+            let renderer = ImageRenderer(content: PlaceholderFrame(figure: figure, portrait: false).frame(width: 128, height: 128))
+            renderer.scale = 1
+            let shot = Shot(cameraName: "FaceTime HD Camera", url: URL(fileURLWithPath: "/dev/null"), thumbnail: renderer.cgImage)
+            return Moment(date: Date(), label: nil, shots: Array(repeating: shot, count: index == 0 ? 3 : 1))
+        }
+    }
+
+    // MARK: Rendering
+
+    private func render(_ scenario: Scenario, to url: URL) throws {
+        let engine = TriggerEngine(cameras: CameraManager(), library: PhotoLibrary())
+        engine.mode = scenario.mode
+
+        let window = NSWindow(
+            contentRect: CGRect(origin: CGPoint(x: -10_000, y: -10_000), size: windowSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        // ARC owns the window; letting AppKit release it on close too would over-release it.
+        window.isReleasedWhenClosed = false
+        window.title = "FlexCam"
+        window.subtitle = Strings.english.camerasLive(cameras.count)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = NSHostingView(rootView: self.window(scenario, engine: engine))
+        window.orderFrontRegardless()
+        defer { window.close() }
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+
+        // The theme frame includes the title bar, so the shot looks like a real window.
+        guard let frameView = window.contentView?.superview,
+              let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else {
+            XCTFail("Could not snapshot the window")
+            return
+        }
+        frameView.cacheDisplay(in: frameView.bounds, to: rep)
+        guard let image = rep.cgImage else { return XCTFail("No image") }
+        try Self.writeFramed(image, to: url)
+    }
+
+    /// Rounds the corners like a macOS window and adds a soft shadow on a transparent canvas.
+    private static func writeFramed(_ image: CGImage, to url: URL) throws {
+        let scale = CGFloat(image.width) / 1280
+        let margin = 48 * scale
+        let size = CGSize(width: CGFloat(image.width) + margin * 2, height: CGFloat(image.height) + margin * 2)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let rect = CGRect(x: margin, y: margin, width: CGFloat(image.width), height: CGFloat(image.height))
+        let shape = CGPath(roundedRect: rect, cornerWidth: 12 * scale, cornerHeight: 12 * scale, transform: nil)
+
+        context.saveGState()
+        context.setShadow(offset: CGSize(width: 0, height: -14 * scale), blur: 40 * scale, color: CGColor(gray: 0, alpha: 0.45))
+        context.addPath(shape)
+        context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+        context.fillPath()
+        context.restoreGState()
+
+        context.addPath(shape)
+        context.clip()
+        context.draw(image, in: rect)
+
+        let output = NSBitmapImageRep(cgImage: context.makeImage()!)
+        try output.representation(using: .png, properties: [:])!.write(to: url)
+    }
+}
+
+/// Stand-in for a camera frame: a stage under a spotlight with a neutral figure.
+private struct PlaceholderFrame: View {
+    let figure: String
+    let portrait: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let frame = portrait
+                ? CGSize(width: geo.size.height * 9 / 16, height: geo.size.height)
+                : geo.size
+            ZStack {
+                LinearGradient(colors: [Color(white: 0.16), Color(white: 0.05)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Theme.gold.opacity(0.35), .clear], center: .top, startRadius: 0, endRadius: frame.height * 0.9)
+                Ellipse()
+                    .fill(Theme.gold.opacity(0.12))
+                    .frame(width: frame.width * 0.6, height: frame.height * 0.08)
+                    .offset(y: frame.height * 0.36)
+                Image(systemName: figure)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: frame.height * 0.66)
+                    .foregroundStyle(
+                        LinearGradient(colors: [Color(white: 0.85), Color(white: 0.45)], startPoint: .top, endPoint: .bottom)
+                    )
+                    .offset(y: frame.height * 0.05)
+            }
+            .frame(width: frame.width, height: frame.height)
+            .clipped()
+            .frame(width: geo.size.width, height: geo.size.height)
+            .background(Color.black)
+        }
+    }
+}
