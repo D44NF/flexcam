@@ -8,6 +8,8 @@
 	<string>FlexCam</string>
 	<key>CFBundleExecutable</key>
 	<string>FlexCam</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.daanfenske.flexcam</string>
 	<key>CFBundleLocalizations</key>
