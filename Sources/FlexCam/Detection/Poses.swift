@@ -83,13 +83,16 @@ enum PoseClassifier {
 
         // Elbows out at shoulder height: double biceps, or hands behind the head.
         if elbows.allSatisfy({ $0.y > shoulderMid.y - torso * 0.3 && outward($0) > half * 1.1 }) {
-            if wrists.isEmpty { return facingAway ? nil : .absAndThighs }
-            guard wrists.count == 2 else { return nil }
-            if wrists.allSatisfy({ outward($0) < half * 0.8 && $0.y > shoulderMid.y }) {
+            // A fist next to the head is often hidden or low-confidence, so judge the arms we can see.
+            let arms = [(le, j[.leftWrist]), (re, j[.rightWrist])].compactMap { elbow, wrist in
+                wrist.map { (elbow: elbow, wrist: $0) }
+            }
+            if arms.isEmpty { return facingAway ? nil : .absAndThighs }
+            if arms.allSatisfy({ outward($0.wrist) < half * 0.8 && $0.wrist.y > shoulderMid.y }) {
                 return facingAway ? nil : .absAndThighs
             }
-            let forearmsUp = zip(elbows, wrists).allSatisfy { elbow, wrist in
-                wrist.y > elbow.y + torso * 0.15 && outward(wrist) > half * 0.8
+            let forearmsUp = arms.allSatisfy { arm in
+                arm.wrist.y > arm.elbow.y + torso * 0.1 && outward(arm.wrist) > half * 0.8
             }
             if forearmsUp { return facingAway ? .backDoubleBiceps : .frontDoubleBiceps }
             return nil
