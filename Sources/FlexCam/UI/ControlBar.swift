@@ -20,6 +20,7 @@ struct ControlBar: View {
 
 struct ModePicker: View {
     @EnvironmentObject private var engine: TriggerEngine
+    @Environment(\.strings) private var s
     private let columns = Array(repeating: GridItem(.fixed(84), spacing: 6), count: 3)
 
     var body: some View {
@@ -33,9 +34,10 @@ struct ModePicker: View {
                         Image(systemName: mode.symbol)
                             .font(.system(size: 14, weight: .semibold))
                             .frame(height: 17)
-                        Text(mode.title)
+                        Text(s.modeTitle(mode))
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .frame(width: 84, height: 44)
                     .foregroundStyle(selected ? Color.black : Color.secondary)
@@ -46,7 +48,7 @@ struct ModePicker: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(mode.summary)
+                .help(s.modeSummary(mode))
             }
         }
         .frame(width: 264)
@@ -56,6 +58,7 @@ struct ModePicker: View {
 struct ShutterButton: View {
     @EnvironmentObject private var engine: TriggerEngine
     @EnvironmentObject private var cameras: CameraManager
+    @Environment(\.strings) private var s
 
     var body: some View {
         VStack(spacing: 6) {
@@ -76,9 +79,9 @@ struct ShutterButton: View {
             .keyboardShortcut(.space, modifiers: [])
             .disabled(cameras.activeFeeds.isEmpty)
             .animation(.linear(duration: 0.12), value: engine.progress)
-            .help("Space")
+            .help(s.spaceKey)
 
-            Text(engine.shutterCaption)
+            Text(s.shutter(engine.shutterAction))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
         }
@@ -117,12 +120,13 @@ private struct ShutterStyle: ButtonStyle {
 
 struct Filmstrip: View {
     @EnvironmentObject private var library: PhotoLibrary
+    @Environment(\.strings) private var s
     @State private var selected: Moment?
 
     var body: some View {
         HStack(spacing: 12) {
             if library.moments.isEmpty {
-                Text("Your shots land here")
+                Text(s.shotsLandHere)
                     .font(.callout)
                     .foregroundStyle(.tertiary)
             } else {
@@ -143,10 +147,12 @@ struct Filmstrip: View {
                 Image(systemName: "folder").font(.system(size: 15))
             }
             .buttonStyle(.borderless)
-            .help("Open the photo folder")
+            .help(s.openPhotoFolder)
         }
         .sheet(item: $selected) { moment in
-            MomentDetail(moment: moment).environmentObject(library)
+            MomentDetail(moment: moment)
+                .environmentObject(library)
+                .environment(\.strings, s)
         }
     }
 }

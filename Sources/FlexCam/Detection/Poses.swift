@@ -40,14 +40,6 @@ enum RoutinePreset: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .bodybuilding: "Bodybuilding mandatories"
-        case .classicPhysique: "Classic Physique"
-        case .checkIn: "Progress check-in"
-        }
-    }
-
     var poses: [BodybuildingPose] {
         switch self {
         case .bodybuilding:

@@ -6,16 +6,6 @@ enum TriggerMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .instant: "Instant"
-        case .timer: "Timer"
-        case .routine: "Routine"
-        case .handSign: "Hand sign"
-        case .flexHold: "Flex & hold"
-        }
-    }
-
     var symbol: String {
         switch self {
         case .instant: "camera.aperture"
@@ -23,16 +13,6 @@ enum TriggerMode: String, CaseIterable, Identifiable {
         case .routine: "list.number"
         case .handSign: "hand.raised"
         case .flexHold: "figure.arms.open"
-        }
-    }
-
-    var summary: String {
-        switch self {
-        case .instant: "Every active camera fires the moment you press the shutter."
-        case .timer: "A countdown gives you time to walk back and hit your pose."
-        case .routine: "Calls out each pose like a judge, counts down, and shoots every camera. Photos are named after the pose."
-        case .handSign: "Show a peace sign to the detection camera to start the countdown, so you never have to walk back to the Mac."
-        case .flexHold: "Hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose."
         }
     }
 
@@ -130,34 +110,31 @@ final class TriggerEngine: ObservableObject {
 
     var canShoot: Bool { !cameras.activeFeeds.isEmpty }
 
-    var shutterCaption: String {
-        if isBusy { return "Cancel" }
+    var shutterAction: ShutterAction {
+        if isBusy { return .cancel }
         switch mode {
-        case .instant: return "Take photo"
-        case .timer: return "Start timer"
-        case .routine: return "Start routine"
-        case .handSign, .flexHold: return isWatching ? "Stop watching" : "Start watching"
+        case .instant: return .takePhoto
+        case .timer: return .startTimer
+        case .routine: return .startRoutine
+        case .handSign, .flexHold: return isWatching ? .stopWatching : .startWatching
         }
     }
 
-    var statusLine: String? {
+    var status: StatusMessage? {
         if let routineProgress {
-            return "Pose \(min(routineProgress.taken + 1, routineProgress.total)) of \(routineProgress.total)"
+            return .routineProgress(pose: min(routineProgress.taken + 1, routineProgress.total), of: routineProgress.total)
         }
         guard mode.isAutomatic, !isBusy else { return nil }
-        guard isWatching else { return "Press the shutter or Space to start watching" }
+        guard isWatching else { return .pressToStart }
         switch mode {
         case .handSign:
-            if awaitingReset { return "Lower your hand for the next shot" }
-            return signCountdown > 0
-                ? "Show a peace sign to start a \(signCountdown)-second countdown"
-                : "Show a peace sign to take a photo"
+            return awaitingReset ? .lowerHand : .showPeaceSign(countdown: signCountdown)
         case .flexHold:
-            if awaitingReset { return "Got it. Move into your next pose" }
-            if !personInView { return "Step into the frame" }
-            if let recognizedPose { return "\(recognizedPose.title). Hold it" }
-            if !feetInView { return "Step back so your whole body is in frame" }
-            return onlyRecognizedPoses ? "Hit a mandatory pose and hold it" : "Hit a pose and hold it"
+            if awaitingReset { return .moveToNextPose }
+            if !personInView { return .stepIntoFrame }
+            if let recognizedPose { return .holdPose(recognizedPose) }
+            if !feetInView { return .stepBack }
+            return .hitPose(onlyRecognized: onlyRecognizedPoses)
         default:
             return nil
         }
@@ -283,7 +260,7 @@ final class TriggerEngine: ObservableObject {
         let captures = await cameras.captureAll()
         lastCapture = Date()
         if captures.isEmpty {
-            library.lastError = "No camera delivered a photo."
+            library.lastError = Strings.current.noPhotoDelivered
         } else {
             library.store(captures, label: label)
         }

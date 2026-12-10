@@ -4,16 +4,17 @@ struct MomentDetail: View {
     let moment: Moment
     @EnvironmentObject private var library: PhotoLibrary
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.strings) private var s
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(moment.label ?? "Photo")
+                Text(moment.label ?? s.photo)
                     .font(Theme.display(30))
                 Text(moment.date.formatted(date: .abbreviated, time: .standard))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(moment.shots.count == 1 ? "1 camera" : "\(moment.shots.count) cameras")
+                Text(s.cameraCount(moment.shots.count))
                     .foregroundStyle(.secondary)
             }
             ScrollView {
@@ -22,13 +23,13 @@ struct MomentDetail: View {
                 }
             }
             HStack {
-                Button("Move to Trash", role: .destructive) {
+                Button(s.moveToTrash, role: .destructive) {
                     library.trash(moment)
                     dismiss()
                 }
                 Spacer()
-                Button("Show in Finder") { library.reveal(moment) }
-                Button("Done") { dismiss() }
+                Button(s.showInFinder) { library.reveal(moment) }
+                Button(s.done) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -39,6 +40,7 @@ struct MomentDetail: View {
 
 private struct ShotView: View {
     let shot: Shot
+    @Environment(\.strings) private var s
     @State private var image: CGImage?
 
     var body: some View {
@@ -54,7 +56,7 @@ private struct ShotView: View {
             .frame(height: 340)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .onTapGesture(count: 2) { NSWorkspace.shared.open(shot.url) }
-            .help("Double-click to open")
+            .help(s.doubleClickToOpen)
             Text(shot.cameraName)
                 .font(.caption)
                 .foregroundStyle(.secondary)
