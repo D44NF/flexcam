@@ -49,7 +49,7 @@ struct SidebarLayout<CameraRows: View, ModeSettingsContent: View>: View {
                 cameraRows
                 if showsIPhoneHint {
                     Label {
-                        Text(s.iPhoneHint)
+                        Text(s.iPhoneHint).lineLimit(nil)
                     } icon: {
                         Image(systemName: "iphone")
                     }
@@ -59,9 +59,11 @@ struct SidebarLayout<CameraRows: View, ModeSettingsContent: View>: View {
             }
 
             Section(s.modeTitle(mode)) {
+                // Sidebar rows default to one line; these descriptions need to wrap.
                 Text(s.modeSummary(mode))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
                 modeSettings
             }
@@ -196,6 +198,7 @@ struct ModeSettings: View {
             Text(s.recognitionNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
