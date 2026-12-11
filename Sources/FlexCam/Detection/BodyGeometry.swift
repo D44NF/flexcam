@@ -4,19 +4,49 @@ import Vision
 enum BodyGeometry {
     typealias Joints = [VNHumanBodyPoseObservation.JointName: CGPoint]
 
-    /// Shoulder midpoint to hip midpoint: a body-size unit that doesn't change with arm poses.
+    /// Shoulder midpoint to hip midpoint: a body-size unit that doesn't depend on camera distance.
+    /// Seated at a desk the hips are usually hidden, so shoulder width and upper arms give lower
+    /// bounds too. A 2D projection only ever shortens a length, so the longest estimate wins.
     static func torsoLength(_ j: Joints) -> CGFloat? {
         guard let ls = j[.leftShoulder], let rs = j[.rightShoulder] else { return nil }
-        let hips: CGPoint
-        if let lh = j[.leftHip], let rh = j[.rightHip] {
-            hips = midpoint(lh, rh)
-        } else if let root = j[.root] {
-            hips = root
-        } else {
-            return nil
+        var estimates = [distance(ls, rs) * 1.2]
+        if let hips = hipCenter(j) { estimates.append(distance(midpoint(ls, rs), hips)) }
+        for (shoulder, elbow) in [(ls, j[.leftElbow]), (rs, j[.rightElbow])] {
+            if let elbow { estimates.append(distance(shoulder, elbow) * 1.35) }
         }
-        let length = distance(midpoint(ls, rs), hips)
+        let length = estimates.max() ?? 0
         return length > 1 ? length : nil
+    }
+
+    static func hipCenter(_ j: Joints) -> CGPoint? {
+        if let lh = j[.leftHip], let rh = j[.rightHip] { return midpoint(lh, rh) }
+        return j[.root]
+    }
+
+    /// Shoulders this narrow mean the athlete is turned sideways.
+    static func turnedSideways(_ j: Joints, torso: CGFloat) -> Bool {
+        guard let ls = j[.leftShoulder], let rs = j[.rightShoulder] else { return false }
+        return distance(ls, rs) < torso * 0.45
+    }
+
+    /// Head, shoulders and arms fit in the frame. Hips and legs may be cut off, since most
+    /// people pose seated at their desk; the bottom edge doesn't count for the same reason.
+    static func upperBodyInFrame(_ j: Joints, frameSize: CGSize) -> Bool {
+        guard let torso = torsoLength(j), let ls = j[.leftShoulder], let rs = j[.rightShoulder] else { return false }
+        // Facing the camera both elbows show; an elbow missing then is outside the frame.
+        let elbows = [j[.leftElbow], j[.rightElbow]].compactMap { $0 }.count
+        guard elbows == 2 || (elbows == 1 && turnedSideways(j, torso: torso)) else { return false }
+        let margin = min(frameSize.width, frameSize.height) * 0.02
+        let upper: [VNHumanBodyPoseObservation.JointName] = [
+            .nose, .leftEye, .rightEye, .leftEar, .rightEar,
+            .leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist,
+        ]
+        let touchesEdge = upper.compactMap { j[$0] }.contains {
+            $0.x < margin || $0.x > frameSize.width - margin || $0.y > frameSize.height - margin
+        }
+        // Room for the head even when it's turned away and has no joints.
+        let headRoom = frameSize.height - max(ls.y, rs.y) > torso * 0.4
+        return !touchesEdge && headRoom
     }
 
     /// How fast the body moves, in torso lengths per second. Uses the second-largest joint
