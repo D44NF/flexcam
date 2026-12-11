@@ -59,7 +59,8 @@ enum BodyGeometry {
     }
 
     /// An arm stretched up with the wrist clearly above the head. Double biceps doesn't count,
-    /// because there the elbows stay at shoulder height.
+    /// because there the elbows stay at shoulder height. Seated close to the camera the raised
+    /// fist often leaves the frame, so an elbow above the face counts on its own.
     static func handRaised(_ j: Joints) -> Bool {
         guard let torso = torsoLength(j) else { return false }
         let face: [VNHumanBodyPoseObservation.JointName] = [.nose, .leftEye, .rightEye, .leftEar, .rightEar]
@@ -71,8 +72,9 @@ enum BodyGeometry {
             (.rightWrist, .rightElbow, .rightShoulder),
         ]
         return arms.contains { wrist, elbow, shoulder in
-            guard let w = j[wrist], let e = j[elbow], let s = j[shoulder] else { return false }
-            return w.y > headY + torso * 0.4 && e.y > s.y + torso * 0.3
+            guard let e = j[elbow], let s = j[shoulder], e.y > s.y + torso * 0.3 else { return false }
+            guard let w = j[wrist] else { return e.y > headY }
+            return w.y > headY + torso * 0.4
         }
     }
 

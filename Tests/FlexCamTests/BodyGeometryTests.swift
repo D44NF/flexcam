@@ -78,6 +78,13 @@ final class BodyGeometryTests: XCTestCase {
         doubleBiceps[.leftWrist] = CGPoint(x: 260, y: 880)
         doubleBiceps[.rightWrist] = CGPoint(x: 740, y: 880)
         XCTAssertFalse(BodyGeometry.handRaised(doubleBiceps))
+
+        // Seated close to the camera, both fists leave the top of the frame.
+        doubleBiceps[.leftWrist] = nil
+        doubleBiceps[.rightWrist] = nil
+        XCTAssertFalse(BodyGeometry.handRaised(doubleBiceps))
+        raised[.rightWrist] = nil
+        XCTAssertTrue(BodyGeometry.handRaised(raised), "An elbow above the face is enough")
     }
 
     func testPoseVoteNeedsAMajority() {
