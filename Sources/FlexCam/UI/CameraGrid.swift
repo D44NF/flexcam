@@ -79,7 +79,7 @@ struct CameraTile: View {
             isDetectionSource: isDetectionSource,
             lit: isDetectionSource && watching
         ) {
-            CameraPreview(session: feed.session, mirrored: mirrored, isRunning: feed.isRunning)
+            CameraPreview(feed: feed, mirrored: mirrored)
             if let skeleton {
                 SkeletonOverlay(skeleton: skeleton, mirrored: mirrored)
             }
@@ -141,34 +141,43 @@ struct CameraTileFrame<Content: View>: View {
 }
 
 struct CameraPreview: NSViewRepresentable {
-    let session: AVCaptureSession
+    let feed: CameraFeed
     let mirrored: Bool
-    /// The preview connection only exists once the session has its input, so a change here re-applies mirroring.
-    let isRunning: Bool
 
     func makeNSView(context: Context) -> PreviewView {
-        let view = PreviewView()
-        view.previewLayer.session = session
-        return view
+        PreviewView()
     }
 
     func updateNSView(_ view: PreviewView, context: Context) {
-        guard let connection = view.previewLayer.connection, connection.isVideoMirroringSupported else { return }
-        connection.automaticallyAdjustsVideoMirroring = false
-        connection.isVideoMirrored = mirrored
+        view.host(feed.previewLayer)
+        feed.setPreviewMirrored(mirrored)
     }
 }
 
+/// Hosts a feed's preview layer. The layer belongs to the feed, so a re-created view just takes it over.
 final class PreviewView: NSView {
-    let previewLayer = AVCaptureVideoPreviewLayer()
+    private weak var hosted: CALayer?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        // Aspect fit shows exactly what lands in the photo, including portrait iPhone framing.
-        previewLayer.videoGravity = .resizeAspect
-        layer = previewLayer
         wantsLayer = true
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func host(_ previewLayer: CALayer) {
+        guard hosted !== previewLayer || previewLayer.superlayer !== layer else { return }
+        previewLayer.removeFromSuperlayer()
+        layer?.addSublayer(previewLayer)
+        hosted = previewLayer
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        hosted?.frame = bounds
+        CATransaction.commit()
+    }
 }

@@ -42,6 +42,10 @@ final class CameraFeed: NSObject, ObservableObject, Identifiable {
     @Published private(set) var isRunning = false
     @Published private(set) var failure: String?
 
+    /// Owned by the feed and connected on the session queue. Attaching a preview to the session
+    /// from the main thread raced `startRunning` and crashed AVFoundation.
+    let previewLayer: AVCaptureVideoPreviewLayer
+
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private let sessionQueue: DispatchQueue
@@ -61,6 +65,9 @@ final class CameraFeed: NSObject, ObservableObject, Identifiable {
         self.kind = CameraKind(device)
         sessionQueue = DispatchQueue(label: "flexcam.session.\(device.uniqueID)")
         frameQueue = DispatchQueue(label: "flexcam.frames.\(device.uniqueID)")
+        previewLayer = AVCaptureVideoPreviewLayer(sessionWithNoConnection: session)
+        // Aspect fit shows exactly what lands in the photo, including portrait iPhone framing.
+        previewLayer.videoGravity = .resizeAspect
         super.init()
         runtimeErrorObserver = NotificationCenter.default.addObserver(
             forName: .AVCaptureSessionRuntimeError, object: session, queue: .main
@@ -99,6 +106,14 @@ final class CameraFeed: NSObject, ObservableObject, Identifiable {
         }
     }
 
+    func setPreviewMirrored(_ mirrored: Bool) {
+        sessionQueue.async { [self] in
+            guard let connection = previewLayer.connection, connection.isVideoMirroringSupported else { return }
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = mirrored
+        }
+    }
+
     func stop() {
         sessionQueue.async { [self] in
             if session.isRunning { session.stopRunning() }
@@ -114,6 +129,11 @@ final class CameraFeed: NSObject, ObservableObject, Identifiable {
         let input = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(input) else { throw FeedError.inputRejected }
         session.addInput(input)
+
+        if let port = input.ports.first(where: { $0.mediaType == .video }) {
+            let preview = AVCaptureConnection(inputPort: port, videoPreviewLayer: previewLayer)
+            if session.canAddConnection(preview) { session.addConnection(preview) }
+        }
 
         if session.canSetSessionPreset(.photo) {
             session.sessionPreset = .photo
