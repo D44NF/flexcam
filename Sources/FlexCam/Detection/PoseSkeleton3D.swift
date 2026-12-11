@@ -14,6 +14,8 @@ struct PoseSkeleton3D {
 
     let joints: [JointName: SIMD3<Float>]
     let head: SIMD3<Float>
+    /// Flexing poses clench the fists; the relaxed and physique stances keep the hands open.
+    let fists: Bool
     /// Turn of the torso around the vertical axis; 0 faces the viewer.
     let yaw: Float
     /// The way the chest points.
@@ -22,6 +24,17 @@ struct PoseSkeleton3D {
 
     /// Poses with the hands behind the head, where the forearms reach back instead of forward.
     private static let handsBehindHead: Set<BodybuildingPose> = [.absAndThighs, .vacuum, .zanePose]
+
+    private static let openHands: Set<BodybuildingPose> = [.frontRelaxed, .sideRelaxed, .backRelaxed, .physiqueFront, .physiqueBack]
+
+    /// Side poses' joint depths, toward the camera, instead of what the bone lengths give. Their figures
+    /// don't show how far apart the arms are, and keeping the lengths sinks the near arm into the body.
+    static let sideDepths: [BodybuildingPose: [JointName: Float]] = [
+        // The near fist crosses in front of the belly and the far hand grabs its wrist.
+        .sideChest: [.leftElbow: 0.45, .leftWrist: 0, .rightElbow: -0.45, .rightWrist: -0.08],
+        // Both arms hang by the sides, the near one showing its triceps.
+        .sideTriceps: [.leftElbow: 0.45, .leftWrist: 0.42, .rightElbow: -0.45, .rightWrist: -0.42],
+    ]
 
     init(pose: BodybuildingPose) {
         let figure = PoseFigure.figure(for: pose)
@@ -51,11 +64,15 @@ struct PoseSkeleton3D {
             let wristSign = Self.handsBehindHead.contains(pose) ? -toward : toward
             joints[elbowName] = elbow
             joints[wristName] = Self.place(figure.joints[wristName]!, from: elbow, length: Self.forearm, depthSign: wristSign)
+            for name in [elbowName, wristName] {
+                if let depth = Self.sideDepths[pose]?[name] { joints[name]!.z = depth }
+            }
         }
 
         self.joints = joints
         self.head = turn.act([0, 0.42, 0.03])
         self.yaw = yaw
+        self.fists = !Self.openHands.contains(pose)
     }
 
     /// The side of a bone from `a` to `b` a flexed muscle bulges toward: where the next bone folds

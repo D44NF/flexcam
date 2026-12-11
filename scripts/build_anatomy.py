@@ -9,15 +9,18 @@ https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html (isa_BP3D_4.0_ob
 --preview renders the labeled figure, --weights renders it colored by bone, both into <out dir>.
 """
 import bpy, bmesh, sys, os, math, struct, heapq
+from collections import deque
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import intersect_point_line
 
 args = sys.argv[sys.argv.index("--") + 1:]
 BP, OUT = args[0], args[1]
 PREVIEW = "--preview" in args
 EXPORT = args[args.index("--export") + 1] if "--export" in args else None
 OBJ = os.path.join(BP, "obj", "isa_BP3D_4.0_obj_99")
-TARGET_FACES = 44000
+TARGET_FACES = 100000  # about 50k vertices; the file's 16-bit indices allow 65k
 
 files = {}
 with open(os.path.join(BP, "isa_element_parts.txt")) as f:
@@ -36,8 +39,9 @@ GROUPS = {
                  "{s} extensor carpi ulnaris", "{s} flexor carpi radialis", "{s} palmaris longus", "humeral head of {s} flexor carpi ulnaris",
                  "ulnar head of {s} flexor carpi ulnaris", "humeral head of {s} pronator teres", "{s} extensor digiti minimi",
                  "{s} abductor pollicis longus", "{s} flexor digitorum superficialis"],
-    "traps": ["descending part of {s} trapezius", "transverse part of {s} trapezius", "ascending part of {s} trapezius"],
-    "upperBack": ["{s} infraspinatus muscle", "{s} teres major", "{s} teres minor", "{s} rhomboid major", "{s} rhomboid minor"],
+    # Bodybuilding's traps are the upper fibers; the middle and lower ones count as upper back.
+    "traps": ["descending part of {s} trapezius"],
+    "upperBack": ["transverse part of {s} trapezius", "ascending part of {s} trapezius", "{s} infraspinatus muscle", "{s} teres major", "{s} teres minor", "{s} rhomboid major", "{s} rhomboid minor"],
     "obliques": ["{s} external oblique"],
     "serratus": ["{s} serratus anterior"],
     "glutes": ["{s} gluteus maximus", "{s} gluteus medius"],
@@ -117,6 +121,16 @@ hip_mid = (joints["rightHip"] + joints["leftHip"]) / 2
 joints["neck"] = shoulder_mid
 joints["headTop"] = Vector((shoulder_mid.x, shoulder_mid.y, skin_top))
 torso_mm = (shoulder_mid - hip_mid).length
+trunk_top = hip_mid.z + 35
+trunk_bottom = hip_mid.z - 95
+hip_half = abs(joints["rightHip"].x - joints["leftHip"].x) / 2 + 70
+
+
+def leg_cut(x):
+    """The briefs' lower hem, riding up the outer thigh."""
+    return trunk_bottom - 30 + 75 * min(1, abs(x) / hip_half)
+
+
 print("torso mm", torso_mm, {k: tuple(round(c) for c in v) for k, v in joints.items()})
 
 # --- Muscle parts for labeling ---
@@ -150,9 +164,25 @@ bmesh.ops.holes_fill(bm, edges=bm.edges, sides=80)
 bmesh.ops.triangulate(bm, faces=bm.faces)
 # The source mesh's winding isn't consistent; without this, bulges push inward in places.
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+# Cuts the skin twice along the trunks' hem, HEM_GAP apart: vertex colors blend only across that thin strip,
+# so the edge is crisp and straight without splitting the mesh (which would tear the skin weights apart).
+HEM_GAP = 1.5
+slope = 75 / hip_half
+for co, no, out, keep in (((0, 0, trunk_top), (0, 0, 1), 1, lambda v: True),
+                          ((0, 0, trunk_bottom - 30), (slope, 0, 1), -1, lambda v: -hip_half - 10 < v.x < 10),
+                          ((0, 0, trunk_bottom - 30), (-slope, 0, 1), -1, lambda v: -10 < v.x < hip_half + 10),
+                          ((0, 0, trunk_bottom + 45), (0, 0, 1), -1, lambda v: abs(v.x) > hip_half - 10)):
+    for offset in (0, out * HEM_GAP):
+        faces = [f for f in bm.faces if all(abs(v.co.x) < hip_half + 45 and trunk_bottom - 60 < v.co.z < trunk_top + 30
+                                            and keep(v.co) for v in f.verts)]
+        edges = list({e for f in faces for e in f.edges})
+        verts = list({v for f in faces for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=faces + edges + verts, plane_co=Vector(co) + Vector((0, 0, offset)), plane_no=Vector(no))
+bmesh.ops.triangulate(bm, faces=bm.faces)
 bm.verts.ensure_lookup_table()
 bm.normal_update()
 N = len(bm.verts)
+assert N < 65536, N
 print("skin verts", N, "faces", len(bm.faces))
 
 neighbors = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
@@ -172,43 +202,96 @@ def synth(name, group):
 
 chest_pts = [p for poly, pid in zip(part_polys, poly_part) if parts[pid][0].startswith("abdominal part") for p in poly]
 abs_top = min(part_verts[i].z for i in chest_pts) + 25
-trunk_top = hip_mid.z + 35
-trunk_bottom = hip_mid.z - 95
-hip_half = abs(joints["rightHip"].x - joints["leftHip"].x) / 2 + 70
-scap = bone("right scapula")
-lat_top = min(p.z for p in scap) + 40
+scap_bottom = min(p.z for p in bone("right scapula"))
+armpit_z = scap_bottom + 40  # the back of the armpit, where the lats reach the arm
+waist_z = hip_mid.z + 95  # top of the hip bone
 
 # Posing trunks press the groin flat: nothing in front of the thighs' front plane.
 groin_band = [pos[i].y for i in range(N) if 70 < abs(pos[i].x) < 120 and trunk_bottom < pos[i].z < hip_mid.z and nrm[i].y < -0.5]
 # Just in front of the pubic bone, well behind the thighs' front.
 groin_plane = max(sorted(groin_band)[len(groin_band) // 2] - 12, hip_mid.y - 85)
-groin = set()
+hanging = []
 for i in range(N):
     p = pos[i]
-    front = abs(p.x) < 80 and trunk_bottom - 120 < p.z < hip_mid.z + 10 and p.y < groin_plane
-    # What hangs between the thighs, below the briefs' line; the thighs themselves stay wider than this.
-    hanging = abs(p.x) < 38 and trunk_bottom - 140 < p.z < trunk_bottom - 10 and p.y < hip_mid.y - 30
-    if front or hanging:
-        pos[i] = Vector((p.x, max(p.y, groin_plane), max(p.z, trunk_bottom - 25)))
-        groin.add(i)
-print("groin plane", groin_plane, "flattened", len(groin))
+    if abs(p.x) < 80 and leg_cut(p.x) - 5 < p.z < hip_mid.z + 10 and p.y < groin_plane:
+        pos[i] = Vector((p.x, groin_plane, p.z))
+    elif abs(p.x) < 40 and trunk_bottom - 150 < p.z <= leg_cut(p.x) - 5 and p.y < hip_mid.y - 30:
+        hanging.append(i)
+# What hangs below the briefs relaxes into a smooth surface spanning its rim, like a mannequin's.
+# Pushing it up into the briefs instead stretches long triangles down the inner thighs.
+for _ in range(300):
+    for i in hanging:
+        pos[i] = sum((pos[j] for j in neighbors[i]), Vector()) / len(neighbors[i])
+print("groin plane", groin_plane, "relaxed", len(hanging))
+
+
+def tree_of(names):
+    verts, polys = [], []
+    for name in names:
+        for o in load_named(name):
+            base = len(verts)
+            verts += [o.matrix_world @ v.co for v in o.data.vertices]
+            polys += [[base + i for i in p.vertices] for p in o.data.polygons]
+            bpy.data.objects.remove(o)
+    assert polys, names
+    return BVHTree.FromPolygons(verts, polys)
+
+
+# Whether skin is an arm's or the trunk's goes by the nearest bone: the hanging arms touch the ribs.
+ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
+SIDES = ("left", "right")
+torso_bones = tree_of([f"{s} {o} rib" for s in SIDES for o in ORDINALS] + [f"{s} {b}" for s in SIDES for b in ("scapula", "hip bone")]
+                      + [f"{o} thoracic vertebra" for o in ORDINALS] + [f"{o} lumbar vertebra" for o in ORDINALS[:5]]
+                      + ["body of sternum", "manubrium"])
+arm_bones = tree_of([f"{s} {b}" for s in SIDES for b in ("humerus", "radius", "ulna")])
+on_arm = [arm_bones.find_nearest(pos[i])[3] < torso_bones.find_nearest(pos[i])[3] for i in range(N)]
+
+TRAPEZIUS = {pid for pid, (name, _) in enumerate(parts) if "trapezius" in name}
+ARM_GROUPS = {"biceps", "triceps", "forearms", "shoulders"}
+
+
+def ramp(v, a, b):
+    return min(1.0, max(0.0, (v - a) / (b - a)))
+
 
 for i in range(N):
-    p = pos[i]
-    hit = muscle_tree.find_nearest(p, 30)
+    p, n = pos[i], nrm[i]
+    # The muscle right under the skin. On the back it lies up to 45 mm deep, so look inward along the normal.
+    hit = muscle_tree.ray_cast(p + n * 8, -n, 70)
+    if hit[0] is None:
+        hit = muscle_tree.find_nearest(p, 30)
     if hit[0] is not None:
         label[i] = poly_part[hit[2]]
-    # The oblique's aponeurosis covers the belly, so the six-pack zone overrides whatever is nearest.
-    in_abs = abs(p.x) < 90 and trunk_top < p.z < abs_top and nrm[i].y < -0.35
-    if in_abs:
-        # Rectus abdominis isn't in BodyParts3D: rebuild it as a six-pack of bands.
-        band = min(3, int((abs_top - p.z) / ((abs_top - trunk_top) / 4)))
-        label[i] = synth(f"abs {band} {'right' if p.x < 0 else 'left'}", "abs")
-    elif label[i] == -1 and abs(p.x) > 25 and trunk_top < p.z < lat_top and nrm[i].y > -0.25 and abs(p.x) < 200:
-        # Neither is latissimus dorsi: the bare back and flanks below the shoulder blades.
-        label[i] = synth(f"lats {'right' if p.x < 0 else 'left'}", "lats")
 
-# Majority filter smooths the ragged region edges.
+    g = parts[label[i]][1] if label[i] >= 0 else None
+    if g in ARM_GROUPS or g == "chest" or label[i] in TRAPEZIUS or not trunk_top < p.z < armpit_z + 20:
+        continue
+    if on_arm[i]:
+        continue
+    ax, side = abs(p.x), ("right" if p.x < 0 else "left")
+    if ax < 65 + 20 * ramp(p.z, trunk_top, abs_top) and p.z < abs_top + 60 and n.y < -0.2:
+        # Rectus abdominis isn't in BodyParts3D: rebuild it as a six-pack of bands, over the oblique's
+        # aponeurosis that is what lies under the belly's skin. It reaches up to the chest's lower edge.
+        band = max(0, min(3, int((abs_top - p.z) / ((abs_top - trunk_top) / 4))))
+        label[i] = synth(f"abs {band} {side}", "abs")
+    elif (ax > 30 and n.y > -0.1 - 0.35 * ramp(p.z, abs_top - 80, armpit_z)
+          and waist_z + 140 * (1 - ramp(ax, 40, 150)) < p.z < scap_bottom - 35 + 75 * ramp(ax, 40, 140)):
+        # Nor is latissimus dorsi: a V from the armpits down to the waist that wraps around the flanks.
+        label[i] = synth(f"lats {side}", "lats")
+    elif ax > 100 and abs_top - 70 < p.z < armpit_z and n.y < -0.3:
+        # Serratus shows on the ribs' side below the chest, in front of the lats; the oblique starts under it.
+        label[i] = synth(f"serratus {side}", "serratus")
+
+# Hands are skin; only the forearm's muscles count as forearms.
+for side in SIDES:
+    elbow, wrist, tip = joints[f"{side}Elbow"], joints[f"{side}Wrist"], joints[f"{side}HandTip"]
+    for i in range(N):
+        if label[i] >= 0 and parts[label[i]][1] == "forearms":
+            _, t = intersect_point_line(pos[i], elbow, wrist)
+            if t > 0.97 and (pos[i] - wrist).length < (tip - wrist).length + 40:
+                label[i] = -1
+
+# Majority filter smooths the ragged edges between parts.
 for _ in range(6):
     new = label[:]
     for i in range(N):
@@ -220,18 +303,40 @@ for _ in range(6):
             new[i] = best[0]
     label = new
 
-# The trunks go on last, so their edge stays crisp; a few majority passes on their outline alone
-# keep the decimated mesh from giving them a frayed hem.
+# The colored regions' outlines get a wider smoothing, so they read as clean shapes: each vertex takes the
+# group most common around it, then borrows a part of that group from its neighbors.
+SKIN_COL, OTHER_COL = len(MUSCLE_ORDER), len(MUSCLE_ORDER) + 1
+
+
+def column(l):
+    if l < 0:
+        return SKIN_COL
+    g = parts[l][1]
+    return OTHER_COL if g == "other" else MUSCLE_ORDER.index(g)
+
+
+deg = max(len(nb) for nb in neighbors) + 1
+ring = np.array([nb + [i] * (deg - len(nb)) for i, nb in enumerate(neighbors)])
+share = np.eye(OTHER_COL + 1, dtype=np.float32)[[column(l) for l in label]]
+for _ in range(10):
+    share = share[ring].mean(axis=1)
+smooth = share.argmax(axis=1).tolist()
+settled = [column(label[i]) == smooth[i] for i in range(N)]
+queue = deque(i for i in range(N) if settled[i])
+while queue:
+    i = queue.popleft()
+    for j in neighbors[i]:
+        if not settled[j] and smooth[j] == smooth[i]:
+            label[j] = label[i]
+            settled[j] = True
+            queue.append(j)
+print("unsettled after smoothing", settled.count(False))
+
+# The trunks go on last, along the hem the skin was cut on.
 trunks = synth("trunks", "trunks")
-covered = []
 for i in range(N):
     p = pos[i]
-    leg_cut = trunk_bottom - 30 + 75 * min(1, abs(p.x) / hip_half)  # briefs ride up the outer thigh
-    covered.append(i in groin or (leg_cut < p.z < trunk_top and abs(p.x) < hip_half + 40))
-for _ in range(4):
-    covered = [covered[i] if i in groin else sum(covered[j] for j in neighbors[i]) * 2 > len(neighbors[i]) for i in range(N)]
-for i in range(N):
-    if covered[i]:
+    if leg_cut(p.x) - 0.1 < p.z < trunk_top + 0.1 and abs(p.x) < hip_half + 40:
         label[i] = trunks
 
 group_of = []
@@ -353,6 +458,8 @@ if EXPORT:
     LIMB_GROUPS = {"biceps", "triceps", "forearms", "quads", "hamstrings", "calves"}
     TORSO_GROUPS = {"chest", "lats", "traps", "upperBack", "abs", "obliques", "serratus"}
     limb_bones = {i for i, b in enumerate(BONES) if b[0] not in ("torso", "head")}
+    arm_bone_ids = {i for i, b in enumerate(BONES) if b[0].endswith(("UpperArm", "Forearm", "Hand"))}
+    leg_bones = limb_bones - arm_bone_ids
 
     def segment(b):
         return fig_joints[BONES[b][1]], fig_joints[BONES[b][2]]
@@ -381,12 +488,15 @@ if EXPORT:
         g = parts[label[i]][1] if label[i] >= 0 else None
         # The deltoid rides with the arm, right up to the shoulder's top.
         lo = 0.0 if g == "shoulders" else 0.12 if BONES[best][0].endswith("UpperArm") else 0.3
-        if best in limb_bones and d[best] < reach(best) + (0.04 if g == "shoulders" else 0) and lo <= t[best] <= 0.7 and g not in TORSO_GROUPS:
+        # Skin by the ribs stays with the trunk even where a hanging arm is closer: dragged along, the flank
+        # stretches into a cape once the arm goes up.
+        arm_ok = best not in arm_bone_ids or on_arm[i] or g == "shoulders"
+        if best in limb_bones and arm_ok and d[best] < reach(best) + (0.04 if g == "shoulders" else 0) and lo <= t[best] <= 0.7 and g not in TORSO_GROUPS:
             seeds[best].append(i)
         elif best == head and d[head] < 0.3 and t[head] >= 0.45:
             seeds[head].append(i)
-        elif (0.05 <= t[torso] <= 0.95 and g not in LIMB_GROUPS
-              and all(d[b] - reach(b) > 0.02 for b in limb_bones)):
+        elif (0.05 <= t[torso] <= 0.95 and g not in LIMB_GROUPS and not on_arm[i]
+              and all(d[b] - reach(b) > 0.02 for b in leg_bones)):
             seeds[torso].append(i)
 
     edge_len = [[(fig_pos[i] - fig_pos[j]).length for j in neighbors[i]] for i in range(N)]

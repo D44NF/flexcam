@@ -10,9 +10,10 @@ Built from **BodyParts3D, © The Database Center for Life Science licensed under
 
 ## Changes from the original
 
-- Uses the skin mesh (FJ2810), reduced to about 44,000 triangles, with the eye openings closed.
-- Each skin vertex is labeled with the nearest superficial muscle from BodyParts3D. Rectus abdominis and
-  latissimus dorsi aren't in BodyParts3D, so those regions are drawn by position instead.
+- Uses the skin mesh (FJ2810), reduced to about 106,000 triangles, with the eye openings closed.
+- Each skin vertex is labeled with the BodyParts3D muscle right under it. Rectus abdominis and latissimus
+  dorsi aren't in BodyParts3D, so those regions, and the visible part of serratus anterior, are drawn by
+  position instead. The trapezius's upper fibers count as traps, its middle and lower ones as upper back.
 - Muscles are raised slightly and the grooves between them darkened, and the figure wears posing trunks.
 - Rescaled to torso lengths, with a skeleton and skin weights added so the figure can take every pose.
 

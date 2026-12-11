@@ -76,7 +76,7 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/mannequins.png" width="640" alt="All 20 poses as a gray 3D anatomy figure in black posing trunks, each with the muscles it flexes in red: chest, shoulders, abs and quads in the front double biceps, lats and legs in the back poses, abs in the vacuum">
+  <img src="docs/assets/readme/mannequins.png" width="640" alt="All 20 poses as a gray 3D anatomy figure in black posing trunks, each with the muscles it flexes in red: chest, shoulders, abs and quads in the front double biceps, upper back, lats and legs in the back poses, abs in the vacuum">
 </p>
 
 ### AI coach

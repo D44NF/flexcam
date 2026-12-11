@@ -15,7 +15,7 @@ final class PoseSkeleton3DTests: XCTestCase {
     }
 
     func testArmsKeepARealLength() {
-        for pose in BodybuildingPose.allCases {
+        for pose in BodybuildingPose.allCases where PoseSkeleton3D.sideDepths[pose] == nil {
             let j = PoseSkeleton3D(pose: pose).joints
             for (shoulder, elbow, wrist) in [(j[.rightShoulder]!, j[.rightElbow]!, j[.rightWrist]!), (j[.leftShoulder]!, j[.leftElbow]!, j[.leftWrist]!)] {
                 XCTAssertGreaterThanOrEqual(simd_distance(shoulder, elbow), PoseSkeleton3D.upperArm - 0.001, "\(pose) upper arm")
@@ -33,6 +33,14 @@ final class PoseSkeleton3DTests: XCTestCase {
     func testBackPosesTurnTheChestAway() {
         XCTAssertLessThan(PoseSkeleton3D(pose: .backDoubleBiceps).forward.z, -0.99)
         XCTAssertLessThan(PoseSkeleton3D(pose: .sideChest).forward.x, -0.99)
+    }
+
+    func testSidePosesKeepTheNearArmOutOfTheBody() {
+        for pose in PoseSkeleton3D.sideDepths.keys {
+            let j = PoseSkeleton3D(pose: pose).joints
+            XCTAssertGreaterThan(j[.leftElbow]!.z, 0.37, "\(pose) near elbow beside the torso")
+            XCTAssertLessThan(j[.rightElbow]!.z, -0.37, "\(pose) far elbow beside the torso")
+        }
     }
 
     func testDoubleBicepsPeaksPointUp() {

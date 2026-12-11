@@ -99,7 +99,9 @@ struct AnatomyModel {
             let tw = skeleton.joints[onRight ? .rightWrist : .leftWrist]!
             // The elbow folds toward the front at rest; in the pose, toward where the forearm points.
             let restUpper = Self.frame(restElbow - restShoulder, toward: front)
-            let upper = Self.frame(te - ts, toward: PoseSkeleton3D.flexSide(from: ts, to: te, next: tw, forward: forward))
+            // Athletes turn a flexed biceps partly toward the judges, so it doesn't just point at the ceiling.
+            let bulge = PoseSkeleton3D.flexSide(from: ts, to: te, next: tw, forward: forward) + forward * 0.6
+            let upper = Self.frame(te - ts, toward: bulge)
             let upperTurn = upper * restUpper.transpose
             let shoulder = turn * restShoulder
             let elbow = shoulder + upperTurn * (restElbow - restShoulder)
@@ -157,24 +159,92 @@ struct AnatomyModel {
         }
     }
 
+    // MARK: Skinning
+
+    /// The skin posed by `transforms`. Where a joint blends two bones, linear blending (SceneKit's)
+    /// collapses a raised arm's shoulder into a flat web and dual quaternions balloon it outward;
+    /// half of each keeps it about its real size.
+    func skin(_ transforms: [String: simd_float4x4], fists: Bool) -> (positions: [SIMD3<Float>], normals: [SIMD3<Float>]) {
+        var rest = (positions: positions, normals: normals)
+        if fists { clench(&rest) }
+        let rigid: [(rotation: simd_float3x3, real: simd_quatf, translation: SIMD3<Float>, dual: simd_quatf)] = bones.map { bone in
+            let m = transforms[bone.name]!
+            let rotation = simd_float3x3(columns: (m.columns.0.xyz, m.columns.1.xyz, m.columns.2.xyz))
+            let real = simd_quatf(rotation)
+            let t = m.columns.3.xyz - rotation * joints[bone.head]!
+            return (rotation, real, t, simd_quatf(ix: t.x, iy: t.y, iz: t.z, r: 0) * real * 0.5)
+        }
+        var posed = rest
+        for v in positions.indices {
+            let p = rest.positions[v], n = rest.normals[v]
+            var real = simd_quatf(vector: .zero), offset = simd_quatf(vector: .zero)
+            var linear = SIMD3<Float>.zero, linearNormal = SIMD3<Float>.zero
+            let first = rigid[Int(boneIndices[v * 4])].real
+            for k in 0..<4 where boneWeights[v * 4 + k] > 0 {
+                let bone = rigid[Int(boneIndices[v * 4 + k])]
+                let w = Float(boneWeights[v * 4 + k]) / 255
+                linear += (bone.rotation * p + bone.translation) * w
+                linearNormal += bone.rotation * n * w
+                // Both signs of a quaternion are the same turn; blend along the short way.
+                let signed = simd_dot(bone.real, first) < 0 ? -w : w
+                real.vector += bone.real.vector * signed
+                offset.vector += bone.dual.vector * signed
+            }
+            let length = simd_length(real.vector)
+            real.vector /= length
+            offset.vector /= length
+            let dualQuaternion = real.act(p) + (offset * real.conjugate).imag * 2
+            posed.positions[v] = (linear / simd_reduce_add(boneWeight(v)) + dualQuaternion) / 2
+            posed.normals[v] = simd_normalize(simd_normalize(linearNormal) + real.act(n))
+        }
+        return posed
+    }
+
+    /// The vertex's four weights; they add up to about 1, give or take the file's rounding.
+    private func boneWeight(_ v: Int) -> SIMD4<Float> {
+        SIMD4(Float(boneWeights[v * 4]), Float(boneWeights[v * 4 + 1]), Float(boneWeights[v * 4 + 2]), Float(boneWeights[v * 4 + 3])) / 255
+    }
+
+    /// Curls the fingers into fists. The rest hands hang open with the palms forward, so each finger
+    /// rolls toward the front, around the knuckles' line, the way a bend deformer rolls a strip.
+    private func clench(_ mesh: inout (positions: [SIMD3<Float>], normals: [SIMD3<Float>])) {
+        for side in ["right", "left"] {
+            guard let hand = bones.firstIndex(where: { $0.name == "\(side)Hand" }),
+                  let wrist = joints["\(side)Wrist"], let tip = joints["\(side)HandTip"] else { continue }
+            let axis = simd_normalize(tip - wrist)
+            let palm = Self.frame(axis, toward: [0, 0, 1]).columns.2
+            let length = simd_distance(tip, wrist)
+            let knuckles = length * 0.58
+            let fingers = mesh.positions.indices.filter { Int(boneIndices[$0 * 4]) == hand }
+            let reach = fingers.map { simd_dot(mesh.positions[$0] - wrist, axis) }.max() ?? length
+            // About 250 degrees from the knuckles to the fingertips, like a closed fist.
+            let radius = (reach - knuckles) / 4.4
+            for v in fingers {
+                let d = mesh.positions[v] - wrist
+                let along = simd_dot(d, axis)
+                guard along > knuckles else { continue }
+                let height = simd_dot(d, palm)
+                let angle = (along - knuckles) / radius
+                let distance = radius - height
+                let lateral = d - along * axis - height * palm
+                mesh.positions[v] = wrist + lateral + axis * (knuckles + distance * sin(angle)) + palm * (radius - distance * cos(angle))
+                let n = mesh.normals[v]
+                let a = simd_dot(n, axis), b = simd_dot(n, palm)
+                mesh.normals[v] = n - a * axis - b * palm + axis * (a * cos(angle) - b * sin(angle)) + palm * (a * sin(angle) + b * cos(angle))
+            }
+        }
+    }
+
     // MARK: Scene
 
-    /// The figure, skinned and posed, with the pose's muscles in red.
+    /// The figure, posed, with the pose's muscles in red.
     func node(for pose: BodybuildingPose) -> SCNNode {
-        let root = SCNNode()
-        let transforms = boneTransforms(for: PoseSkeleton3D(pose: pose))
-        let boneNodes = bones.map { bone -> SCNNode in
-            let node = SCNNode()
-            node.name = "bone.\(bone.name)"
-            node.simdTransform = transforms[bone.name]!
-            root.addChildNode(node)
-            return node
-        }
-
+        let skeleton = PoseSkeleton3D(pose: pose)
+        let posed = skin(boneTransforms(for: skeleton), fists: skeleton.fists)
         let colorData = colors(flexed: Set(pose.muscles)).withUnsafeBufferPointer { Data(buffer: $0) }
         let geometry = SCNGeometry(sources: [
-            SCNGeometrySource(vertices: positions.map { SCNVector3($0.x, $0.y, $0.z) }),
-            SCNGeometrySource(normals: normals.map { SCNVector3($0.x, $0.y, $0.z) }),
+            SCNGeometrySource(vertices: posed.positions.map { SCNVector3($0.x, $0.y, $0.z) }),
+            SCNGeometrySource(normals: posed.normals.map { SCNVector3($0.x, $0.y, $0.z) }),
             SCNGeometrySource(data: colorData, semantic: .color, vectorCount: positions.count, usesFloatComponents: true,
                               componentsPerVector: 4, bytesPerComponent: 4, dataOffset: 0, dataStride: 16),
         ], elements: [SCNGeometryElement(indices: triangles, primitiveType: .triangles)])
@@ -184,32 +254,14 @@ struct AnatomyModel {
         material.specular.contents = NSColor(white: 0.2, alpha: 1)
         material.shininess = 25
         geometry.firstMaterial = material
-
-        let weights = boneWeights.map { Float($0) / 255 }.withUnsafeBufferPointer { Data(buffer: $0) }
-        let indices = boneIndices.map { UInt16($0) }.withUnsafeBufferPointer { Data(buffer: $0) }
-        let skinner = SCNSkinner(
-            baseGeometry: geometry,
-            bones: boneNodes,
-            boneInverseBindTransforms: bones.map { NSValue(scnMatrix4: SCNMatrix4(simd_float4x4(translation: -joints[$0.head]!))) },
-            boneWeights: SCNGeometrySource(data: weights, semantic: .boneWeights, vectorCount: positions.count, usesFloatComponents: true,
-                                           componentsPerVector: 4, bytesPerComponent: 4, dataOffset: 0, dataStride: 16),
-            boneIndices: SCNGeometrySource(data: indices, semantic: .boneIndices, vectorCount: positions.count, usesFloatComponents: false,
-                                           componentsPerVector: 4, bytesPerComponent: 2, dataOffset: 0, dataStride: 8)
-        )
-        skinner.skeleton = root
         let body = SCNNode(geometry: geometry)
         body.name = "anatomy"
-        body.skinner = skinner
-        root.addChildNode(body)
-        return root
+        return body
     }
 }
 
-private extension simd_float4x4 {
-    init(translation t: SIMD3<Float>) {
-        self = matrix_identity_float4x4
-        columns.3 = SIMD4(t, 1)
-    }
+private extension SIMD4 where Scalar == Float {
+    var xyz: SIMD3<Float> { SIMD3(x, y, z) }
 }
 
 /// Reads the little-endian file scripts/build_anatomy.py writes.

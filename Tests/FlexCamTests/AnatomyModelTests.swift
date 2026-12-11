@@ -45,6 +45,29 @@ final class AnatomyModelTests: XCTestCase {
         XCTAssertEqual(posed, rest, accuracy: 0.001)
     }
 
+    func testSkinningTheRestPoseLeavesTheSkinInPlace() {
+        let rest = Dictionary(uniqueKeysWithValues: model.bones.map { bone in
+            (bone.name, simd_float4x4(columns: ([1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], SIMD4(model.joints[bone.head]!, 1))))
+        })
+        let posed = model.skin(rest, fists: false)
+        for v in stride(from: 0, to: model.positions.count, by: 97) {
+            XCTAssertEqual(simd_distance(posed.positions[v], model.positions[v]), 0, accuracy: 1e-4)
+            XCTAssertEqual(simd_distance(posed.normals[v], model.normals[v]), 0, accuracy: 1e-3)
+        }
+    }
+
+    func testFistsCurlTheFingersIn() {
+        let transforms = model.boneTransforms(for: PoseSkeleton3D(pose: .frontRelaxed))
+        let open = model.skin(transforms, fists: false), fist = model.skin(transforms, fists: true)
+        let hand = model.bones.firstIndex { $0.name == "rightHand" }!
+        let w = transforms["rightHand"]!.columns.3
+        let wrist = SIMD3(w.x, w.y, w.z)
+        let fingers = model.positions.indices.filter { Int(model.boneIndices[$0 * 4]) == hand }
+        func reach(_ positions: [SIMD3<Float>]) -> Float { fingers.map { simd_distance(positions[$0], wrist) }.max()! }
+        // The knuckles and thumb stay out; the fingertips come in.
+        XCTAssertLessThan(reach(fist.positions), reach(open.positions) * 0.85)
+    }
+
     func testOnlyThePosesMusclesAreRed() {
         let pose = BodybuildingPose.backDoubleBiceps
         let colors = model.colors(flexed: Set(pose.muscles))
