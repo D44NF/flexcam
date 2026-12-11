@@ -56,7 +56,7 @@ final class ReadmeScreenshots: XCTestCase {
             switch self {
             case .routine: .routineProgress(pose: 1, of: 8)
             case .flexHold: .holdPose(.frontDoubleBiceps)
-            case .coach: .coachCue(.raiseLeftElbow)
+            case .coach: .coachCue(.raiseElbow(.left))
             }
         }
         var cue: BodybuildingPose? { self == .routine ? .frontDoubleBiceps : nil }
@@ -65,7 +65,7 @@ final class ReadmeScreenshots: XCTestCase {
         var shutter: ShutterAction { self == .routine ? .cancel : .stopWatching }
     }
 
-    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseLeftElbow, .fistsHigher])
+    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseElbow(.left), .raiseFist(.both)], mirrored: false)
     private let coachFeedback = CoachFeedback(
         pose: .backDoubleBiceps,
         score: 91,
@@ -138,10 +138,16 @@ final class ReadmeScreenshots: XCTestCase {
                             lit: scenario.mode.isAutomatic && camera.id == "mac"
                         ) {
                             PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                            if scenario == .coach && camera.id == "mac" {
+                                GhostOverlay(skeleton: self.ghostAnchor(), pose: .frontDoubleBiceps,
+                                             figureMirrored: false, previewMirrored: true, progress: 1)
+                            }
                         }
                     }
                     if scenario == .coach {
-                        CoachPanel(report: coachReport, feedback: coachFeedback, threshold: 85).padding(28)
+                        CoachPanel(target: .frontDoubleBiceps, step: (1, 5), report: coachReport,
+                                   feedback: coachFeedback, threshold: 85, onSkip: {})
+                            .padding(28)
                     }
                 }
             } controls: {
@@ -165,6 +171,17 @@ final class ReadmeScreenshots: XCTestCase {
         .environment(\.strings, s)
         .environment(\.colorScheme, .dark)
         .frame(width: windowSize.width, height: windowSize.height)
+    }
+
+    /// Puts the coach's ghost over the placeholder figure, as if the camera tracked it.
+    private func ghostAnchor() -> LiveSkeleton {
+        let skeleton = LiveSkeleton()
+        let size = CGSize(width: 1600, height: 900)
+        skeleton.update(joints: [
+            .leftShoulder: CGPoint(x: 870, y: 522), .rightShoulder: CGPoint(x: 730, y: 522),
+            .leftHip: CGPoint(x: 840, y: 351), .rightHip: CGPoint(x: 760, y: 351),
+        ], frameSize: size)
+        return skeleton
     }
 
     private func fixtureMoments() -> [Moment] {
