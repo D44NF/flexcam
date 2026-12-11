@@ -48,10 +48,17 @@ struct StageView: View {
             countdown: engine.countdown,
             flashOpacity: flashOpacity
         ) {
-            if cameras.activeFeeds.isEmpty {
-                EmptyStage()
-            } else {
-                CameraGrid()
+            ZStack(alignment: .bottomTrailing) {
+                if cameras.activeFeeds.isEmpty {
+                    EmptyStage()
+                } else {
+                    CameraGrid()
+                }
+                if engine.mode == .coach && engine.isWatching {
+                    CoachPanel(report: engine.coachReport, feedback: engine.coachFeedback, threshold: engine.coachThreshold)
+                        .padding(28)
+                        .transition(.opacity)
+                }
             }
         } controls: {
             ControlBar()

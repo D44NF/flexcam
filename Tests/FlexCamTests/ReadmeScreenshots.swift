@@ -27,16 +27,35 @@ final class ReadmeScreenshots: XCTestCase {
     enum Scenario: String, CaseIterable {
         case routine
         case flexHold = "flex-hold"
+        case coach
 
-        var mode: TriggerMode { self == .routine ? .routine : .flexHold }
+        var mode: TriggerMode {
+            switch self {
+            case .routine: .routine
+            case .flexHold: .flexHold
+            case .coach: .coach
+            }
+        }
         var status: StatusMessage {
-            self == .routine ? .routineProgress(pose: 1, of: 8) : .holdPose(.frontDoubleBiceps)
+            switch self {
+            case .routine: .routineProgress(pose: 1, of: 8)
+            case .flexHold: .holdPose(.frontDoubleBiceps)
+            case .coach: .coachCue(.raiseLeftElbow)
+            }
         }
         var cue: BodybuildingPose? { self == .routine ? .frontDoubleBiceps : nil }
         var countdown: Int? { self == .routine ? 3 : nil }
-        var progress: Double { self == .routine ? 0 : 0.65 }
+        var progress: Double { self == .flexHold ? 0.65 : 0 }
         var shutter: ShutterAction { self == .routine ? .cancel : .stopWatching }
     }
+
+    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseLeftElbow, .fistsHigher])
+    private let coachFeedback = CoachFeedback(
+        pose: .backDoubleBiceps,
+        score: 91,
+        text: "Wide, even back double biceps with a strong sweep. Next time, squeeze the fists a little higher to peak the biceps.",
+        source: .appleIntelligence
+    )
 
     private struct FixtureCamera: Identifiable {
         let id: String
@@ -94,14 +113,19 @@ final class ReadmeScreenshots: XCTestCase {
                 countdown: scenario.countdown,
                 flashOpacity: 0
             ) {
-                TileGrid(items: cameras) { camera in
-                    CameraTileFrame(
-                        name: camera.name,
-                        symbol: camera.symbol,
-                        isDetectionSource: scenario.mode.isAutomatic && camera.id == "mac",
-                        lit: scenario.mode.isAutomatic && camera.id == "mac"
-                    ) {
-                        PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                ZStack(alignment: .bottomTrailing) {
+                    TileGrid(items: cameras) { camera in
+                        CameraTileFrame(
+                            name: camera.name,
+                            symbol: camera.symbol,
+                            isDetectionSource: scenario.mode.isAutomatic && camera.id == "mac",
+                            lit: scenario.mode.isAutomatic && camera.id == "mac"
+                        ) {
+                            PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                        }
+                    }
+                    if scenario == .coach {
+                        CoachPanel(report: coachReport, feedback: coachFeedback, threshold: 85).padding(28)
                     }
                 }
             } controls: {

@@ -13,6 +13,7 @@
   <a href="#install">Install</a> ·
   <a href="#everything-it-does">Features</a> ·
   <a href="#trigger-modes">Trigger modes</a> ·
+  <a href="#ai-coach">AI coach</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#building">Build it yourself</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -29,7 +30,7 @@
   <img src="docs/assets/readme/stage-routine.png" width="760" alt="FlexCam during a routine: three camera tiles, the call-out FRONT DOUBLE BICEPS with a countdown at 3, and the sidebar listing the eight mandatory poses">
 </p>
 
-Set up your MacBook, plug in a webcam, prop up your iPhone, and step back. FlexCam shows every camera side by side and fires all of them on the same beat, so one front double biceps comes out from every angle at once. It can call out the mandatory poses like a judge and count you in, start a countdown when you flash a peace sign from across the room, or simply wait until you hit a pose and hold it — and then name the photo after the pose it recognized.
+Set up your MacBook, plug in a webcam, prop up your iPhone, and step back. FlexCam shows every camera side by side and fires all of them on the same beat, so one front double biceps comes out from every angle at once. It can call out the mandatory poses like a judge and count you in, start a countdown when you flash a peace sign or raise a hand from across the room, or simply wait until you hit a pose and hold it — and then name the photo after the pose it recognized. Switch on the AI coach and it scores your form, tells you out loud what to fix, shoots when the pose is right, and writes a short note about every photo with Apple Intelligence, on your Mac.
 
 ## Install
 
@@ -42,33 +43,45 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 - **One shutter for all of them** — every active camera fires at the same moment, and the shots from that moment stay together.
 - **iPhone when you want it** — off by default, because opening it switches the phone into webcam mode. Flip it on in the sidebar.
 - **What you see is what you get** — previews show the full frame, so a portrait-mounted iPhone shows exactly what lands in the photo.
-- **Detection camera** — pick the camera that watches for hand signs and poses; it's marked on the stage.
+- **Detection camera** — pick the camera that watches for hand signs and poses; it's marked on the stage, and can draw the skeleton it tracks right over the preview.
 
 ### Trigger modes
 - **Instant** — every active camera fires the moment you press the shutter.
 - **Timer** — a 3 to 15 second countdown in big stage numerals, with a tick for the last three seconds.
 - **Routine** — calls out each pose by voice, counts down, and shoots. Photos are named after the pose.
-- **Hand sign** — show a peace sign to the detection camera to start the countdown, so you never have to walk back to the Mac.
+- **Hand sign** — show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac. Works from full-body distance.
 - **Flex & hold** — hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose before it's ready again.
+- **AI coach** — scores every pose, speaks corrections, and shoots once the score clears your threshold. See [AI coach](#ai-coach).
 
 ### Routines
 - **Bodybuilding mandatories** — front double biceps, front lat spread, side chest, back double biceps, back lat spread, side triceps, abdominals and thighs, most muscular.
 - **Classic Physique** — front double biceps, side chest, back double biceps, abdominals and thighs, favorite classic pose.
 - **Progress check-in** — front, side and back relaxed, plus front and back double biceps, for consistent progress photos.
 
+### AI coach
+- **Live form score** — 0 to 100 for the pose you're holding, from how the pose is built: elbow height and symmetry in a double biceps, how wide the lats flare, how close the fists are in a most muscular, whether your whole body is in frame and centered.
+- **Spoken corrections** — "Raise your left elbow", "Flare your lats wider", "Step back so your whole body is in frame" — the most important one first, without talking over itself or nagging.
+- **Shoots at the right moment** — once the score reaches your threshold (75, 85 or 95) and you hold still, every camera fires, and the coach reads out the score.
+- **Feedback on every photo** — a short note on what was good and the one thing to fix next, written by Apple's on-device language model on Macs with Apple Intelligence (macOS 26 or later). Elsewhere it falls back to the coach's own tips.
+
+<p align="center">
+  <img src="docs/assets/readme/stage-coach.png" width="760" alt="FlexCam's AI coach: a card on the stage with a score ring at 82, the recognized pose FRONT DOUBLE BICEPS, two corrections, and Apple Intelligence feedback on the last shot">
+</p>
+<p align="center"><sub>The AI coach scoring a front double biceps at 82, with feedback on the previous back double biceps.</sub></p>
+
 ### Pose recognition
 - Recognizes **front and back double biceps, front and back lat spread, side chest, abdominals and thighs, most muscular**, and **front and back relaxed**.
-- Recognition only names photos and, if you want, limits Flex & hold to real poses. When it isn't sure, it says nothing rather than guessing.
+- Recognition names photos, feeds the AI coach and, if you want, limits Flex & hold to real poses. A pose only counts once it wins most of the last few frames, and when FlexCam isn't sure, it says nothing rather than guessing.
 
 ### Photos
 - Saved as JPEG to `~/Pictures/FlexCam/<date>/` (or any folder you pick), named like `FlexCam 2026-12-10 at 18.04.31 Front double biceps - FaceTime HD Camera.jpg`.
 - A filmstrip of this session's moments; click one to see every angle side by side, reveal it in Finder, or move it to the Trash.
 
 ### Languages
-- English and German. Switch in **Settings** (⌘,) and the whole stage updates immediately. Pose names stay English in both, just like on stage.
+- English and German. Switch in **Settings** (⌘,) and the whole stage updates immediately; call-outs, corrections and the AI coach's notes follow. Pose names stay English in both, just like on stage.
 
 ### Keyboard
-- **Space** presses the shutter, **Esc** stops a countdown, routine or detection, **⌘1–⌘5** switch modes.
+- **Space** presses the shutter, **Esc** stops a countdown, routine or detection, **⌘1–⌘6** switch modes.
 
 <p align="center">
   <img src="docs/assets/readme/stage-flex-hold.png" width="760" alt="FlexCam in Flex and hold mode: the detection camera is outlined in gold, the status reads Front double biceps. Hold it, and the shutter ring is two thirds full">
@@ -79,13 +92,15 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 
 macOS has no multi-camera capture session, so FlexCam runs one `AVCaptureSession` per camera, each on its own queue. Pressing the shutter asks every session's `AVCapturePhotoOutput` for a full-quality still at the same time; a camera that doesn't answer within a few seconds falls back to its latest video frame, so one slow webcam never holds up the rest. The iPhone arrives through Continuity Camera as just another capture device.
 
-Detection runs on the detection camera's video frames, about ten times a second. The Vision framework finds hand and body joints (`VNDetectHumanHandPoseRequest`, `VNDetectHumanBodyPoseRequest`). A peace sign is two extended fingers with the other two folded. "Holding still" is the average joint movement relative to your body size. Pose recognition is a small set of geometric rules on the 2D skeleton — elbow height, forearm direction, where the wrists are relative to the shoulders and hips, whether the face is visible — which is why it only labels poses it's fairly sure about.
+Detection runs on the detection camera's video frames, about ten times a second. The Vision framework finds body joints first (`VNDetectHumanBodyPoseRequest`), then looks for hands in a square around each wrist (`VNDetectHumanHandPoseRequest` with a region of interest), so even small hands at full-body distance get enough pixels. A peace sign is two extended fingers with the other two folded; a raised hand is a wrist well above the head with the elbow above the shoulder. "Holding still" compares the skeleton with where it was half a second earlier, in torso lengths per second, using the second-largest joint movement — a pose change often moves just one arm, and one glitchy joint shouldn't count. Pose recognition is a small set of geometric rules on the 2D skeleton — elbow height, forearm direction, where the wrists are relative to the shoulders and hips, whether the face is visible — and a pose has to win a majority of recent frames before it counts.
+
+The AI coach scores the recognized pose with the same geometry, measured in torso lengths so it doesn't matter how far you stand from the camera. After a shot, it hands the pose, score and open corrections to Apple's on-device `SystemLanguageModel` (FoundationModels) with instructions in the app's language. FoundationModels is weak-linked, so FlexCam still runs on macOS 14 and 15 and uses its own tips there.
 
 Everything else is native SwiftUI, with no third-party dependencies.
 
 ## Building
 
-You need macOS 14 or later and Xcode 16 or later.
+FlexCam runs on macOS 14 or later; building it needs Xcode 26 or later, whose SDK includes FoundationModels. The AI coach's written feedback uses Apple Intelligence when the Mac runs macOS 26 or later with Apple Intelligence turned on.
 
 ```sh
 ./build.sh          # builds build/FlexCam.app
@@ -106,7 +121,7 @@ The screenshots use placeholder art and generic camera names instead of real cam
 
 ## Privacy
 
-FlexCam is local-only: no account, no analytics, no network access at all. Camera frames are analyzed in memory on your Mac and thrown away; the only thing ever written to disk is a photo you took, in the folder you chose. Routine call-outs use the speech voices built into macOS.
+FlexCam is local-only: no account, no analytics, no network access at all. Camera frames are analyzed in memory on your Mac and thrown away; the only thing ever written to disk is a photo you took, in the folder you chose. Routine call-outs and the coach's corrections use the speech voices built into macOS. The AI coach's feedback comes from Apple's on-device model; it only ever sees the pose name, the score and the list of corrections — never an image — and nothing leaves your Mac.
 
 The only permission FlexCam asks for is the camera. It isn't sandboxed, but it only touches the cameras you switch on and its photo folder.
 

@@ -10,6 +10,8 @@ enum StatusMessage: Equatable {
     case holdPose(BodybuildingPose)
     case stepBack
     case hitPose(onlyRecognized: Bool)
+    case coachCue(FormCue)
+    case coachReady(BodybuildingPose)
 }
 
 /// What pressing the shutter does in the current state.
