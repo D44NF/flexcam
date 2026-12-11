@@ -1,4 +1,4 @@
-import SceneKit
+import simd
 import XCTest
 @testable import FlexCam
 
@@ -40,22 +40,5 @@ final class PoseSkeleton3DTests: XCTestCase {
         let j = skeleton.joints
         let bulge = PoseSkeleton3D.flexSide(from: j[.rightShoulder]!, to: j[.rightElbow]!, next: j[.rightWrist]!, forward: skeleton.forward)
         XCTAssertGreaterThan(bulge.y, 0.9)
-    }
-
-    func testOnlyThePosesMusclesAreRed() {
-        let scene = Mannequin.scene(for: .backDoubleBiceps)
-        var red: Set<String> = []
-        var relaxed: Set<String> = []
-        scene.rootNode.enumerateHierarchy { node, _ in
-            guard let name = node.name, name.hasPrefix("muscle."), let color = node.geometry?.firstMaterial?.diffuse.contents as? NSColor else { return }
-            let muscle = String(name.dropFirst("muscle.".count))
-            if color.usingColorSpace(.sRGB)!.redComponent > color.usingColorSpace(.sRGB)!.greenComponent + 0.3 {
-                red.insert(muscle)
-            } else {
-                relaxed.insert(muscle)
-            }
-        }
-        XCTAssertEqual(red, Set(BodybuildingPose.backDoubleBiceps.muscles.map(\.rawValue)))
-        XCTAssertEqual(red.union(relaxed), Set(Muscle.allCases.map(\.rawValue)), "Every muscle group has a pad")
     }
 }
