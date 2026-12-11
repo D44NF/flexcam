@@ -64,6 +64,7 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 - **20 poses** — the eight bodybuilding mandatories, the three quarter turns, classic poses (vacuum, overhead double biceps, front single biceps, hands-on-hips most muscular), legends (Arnold's three-quarter back, the Zane pose, Sergio Oliva's victory pose) and the Men's Physique front and back poses.
 - **Shown, not just named** — click a pose and a figure moves from relaxed into the pose, on a loop, with the muscles it shows lit up in gold.
 - **How to hit it** — the muscles it targets, four steps, and one coach's tip, in English and German.
+- **3D mannequin** — a figure you can turn by dragging, standing in the pose with the muscles it flexes in red. It shows the pose a routine calls out and the pose Flex & hold recognizes, opens when you click a pose in the sidebar's list, and sits next to the photos of a named pose.
 - Open it with the figure button in the toolbar or **⇧⌘P**, or from **Choose Poses…** to build a routine.
 
 <p align="center">
@@ -72,6 +73,10 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 
 <p align="center">
   <img src="docs/assets/readme/poses.png" width="640" alt="All 20 pose figures in a grid, from front double biceps to the Physique back pose, with the muscles each pose shows in gold">
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/mannequins.png" width="640" alt="All 20 poses as gray 3D mannequins in a grid, each with the muscles it flexes in red: biceps and shoulders in the double biceps, back and lats in the back poses, abs in the vacuum">
 </p>
 
 ### AI coach
