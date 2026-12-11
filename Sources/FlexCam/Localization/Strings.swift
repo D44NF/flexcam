@@ -83,6 +83,8 @@ struct Strings: Sendable {
     let muscle: @Sendable (Muscle) -> String
     let poseGuide: @Sendable (BodybuildingPose) -> PoseGuide
     let musclesHeading: String
+    let dragToTurn: String
+    let showFigure: String
     let howToHeading: String
     let tipHeading: String
     let yourSelection: @Sendable (Int) -> String
@@ -248,6 +250,8 @@ extension Strings {
         muscle: { englishMuscle($0) },
         poseGuide: { englishGuide($0) },
         musclesHeading: "Muscles",
+        dragToTurn: "Drag to turn the figure",
+        showFigure: "Show the pose and the muscles it flexes",
         howToHeading: "How to hit it",
         tipHeading: "Coach's tip",
         yourSelection: { "Your selection (\($0))" },
@@ -425,6 +429,8 @@ extension Strings {
         muscle: { germanMuscle($0) },
         poseGuide: { germanGuide($0) },
         musclesHeading: "Muskeln",
+        dragToTurn: "Zum Drehen ziehen",
+        showFigure: "Pose und angespannte Muskeln zeigen",
         howToHeading: "So geht's",
         tipHeading: "Tipp vom Coach",
         yourSelection: { "Deine Auswahl (\($0))" },

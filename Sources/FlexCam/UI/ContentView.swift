@@ -68,7 +68,13 @@ struct StageView: View {
                         .padding(28)
                         .transition(.opacity)
                 }
+                if let shownPose {
+                    PoseCard(pose: shownPose)
+                        .padding(28)
+                        .transition(.opacity)
+                }
             }
+            .animation(.easeOut(duration: 0.2), value: shownPose)
         } controls: {
             ControlBar()
         }
@@ -78,6 +84,15 @@ struct StageView: View {
                 .keyboardShortcut(.cancelAction)
                 .frame(width: 0, height: 0)
                 .opacity(0)
+        }
+    }
+
+    /// The called-out or recognized pose, so the athlete sees which muscles to flex.
+    private var shownPose: BodybuildingPose? {
+        switch engine.mode {
+        case .routine: engine.cue
+        case .flexHold: engine.isWatching ? engine.recognizedPose : nil
+        default: nil
         }
     }
 

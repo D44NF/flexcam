@@ -17,9 +17,14 @@ struct MomentDetail: View {
                 Text(s.cameraCount(moment.shots.count))
                     .foregroundStyle(.secondary)
             }
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], spacing: 12) {
-                    ForEach(moment.shots) { ShotView(shot: $0) }
+            HStack(alignment: .top, spacing: 16) {
+                if let pose = moment.pose {
+                    PoseCard(pose: pose)
+                }
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], spacing: 12) {
+                        ForEach(moment.shots) { ShotView(shot: $0) }
+                    }
                 }
             }
             HStack {
