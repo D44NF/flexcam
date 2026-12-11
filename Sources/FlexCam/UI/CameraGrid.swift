@@ -13,9 +13,17 @@ struct CameraGrid: View {
                 isDetectionSource: feed.id == detectionID,
                 watching: engine.isWatching,
                 mirrored: cameras.mirrorPreview,
-                skeleton: feed.id == detectionID && engine.showSkeleton ? engine.skeleton : nil
+                skeleton: feed.id == detectionID && engine.showSkeleton ? engine.skeleton : nil,
+                ghost: feed.id == detectionID ? ghost : nil
             )
         }
+    }
+
+    private var ghost: GhostOverlay? {
+        guard engine.mode == .coach, engine.isWatching, engine.showGhost, let target = engine.coachTarget else { return nil }
+        return GhostOverlay(skeleton: engine.skeleton, pose: target,
+                            figureMirrored: engine.coachReport?.mirrored ?? false,
+                            previewMirrored: cameras.mirrorPreview)
     }
 }
 
@@ -71,6 +79,7 @@ struct CameraTile: View {
     let watching: Bool
     let mirrored: Bool
     let skeleton: LiveSkeleton?
+    let ghost: GhostOverlay?
 
     var body: some View {
         CameraTileFrame(
@@ -80,6 +89,7 @@ struct CameraTile: View {
             lit: isDetectionSource && watching
         ) {
             CameraPreview(feed: feed, mirrored: mirrored)
+            if let ghost { ghost }
             if let skeleton {
                 SkeletonOverlay(skeleton: skeleton, mirrored: mirrored)
             }

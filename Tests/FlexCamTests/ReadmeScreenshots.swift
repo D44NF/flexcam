@@ -18,8 +18,24 @@ final class ReadmeScreenshots: XCTestCase {
         let output = URL(fileURLWithPath: directory, isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for scenario in Scenario.allCases {
-            try render(scenario, to: output.appendingPathComponent("stage-\(scenario.rawValue).png"))
+            let engine = TriggerEngine(cameras: CameraManager(), library: PhotoLibrary())
+            engine.mode = scenario.mode
+            try renderWindow(window(scenario, engine: engine), size: windowSize,
+                             subtitle: Strings.english.camerasLive(cameras.count),
+                             to: output.appendingPathComponent("stage-\(scenario.rawValue).png"))
         }
+        let library = PoseLibraryView(
+            selection: .constant([.frontDoubleBiceps, .vacuum, .arnoldThreeQuarterBack, .victoryPose, .zanePose]),
+            focused: .arnoldThreeQuarterBack,
+            figureProgress: 1,
+            onDone: {}
+        )
+        .environment(\.strings, Strings.english)
+        .environment(\.colorScheme, .dark)
+        .tint(Theme.gold)
+        try renderWindow(library, size: CGSize(width: 1100, height: 760), title: Strings.english.poseLibrary,
+                         to: output.appendingPathComponent("pose-library.png"))
+        try renderPoseGrid(to: output.appendingPathComponent("poses.png"))
     }
 
     // MARK: Scenarios
@@ -40,7 +56,7 @@ final class ReadmeScreenshots: XCTestCase {
             switch self {
             case .routine: .routineProgress(pose: 1, of: 8)
             case .flexHold: .holdPose(.frontDoubleBiceps)
-            case .coach: .coachCue(.raiseLeftElbow)
+            case .coach: .coachCue(.raiseElbow(.left))
             }
         }
         var cue: BodybuildingPose? { self == .routine ? .frontDoubleBiceps : nil }
@@ -49,7 +65,7 @@ final class ReadmeScreenshots: XCTestCase {
         var shutter: ShutterAction { self == .routine ? .cancel : .stopWatching }
     }
 
-    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseLeftElbow, .fistsHigher])
+    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseElbow(.left), .raiseFist(.both)], mirrored: false)
     private let coachFeedback = CoachFeedback(
         pose: .backDoubleBiceps,
         score: 91,
@@ -122,10 +138,16 @@ final class ReadmeScreenshots: XCTestCase {
                             lit: scenario.mode.isAutomatic && camera.id == "mac"
                         ) {
                             PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                            if scenario == .coach && camera.id == "mac" {
+                                GhostOverlay(skeleton: self.ghostAnchor(), pose: .frontDoubleBiceps,
+                                             figureMirrored: false, previewMirrored: true, progress: 1)
+                            }
                         }
                     }
                     if scenario == .coach {
-                        CoachPanel(report: coachReport, feedback: coachFeedback, threshold: 85).padding(28)
+                        CoachPanel(target: .frontDoubleBiceps, step: (1, 5), report: coachReport,
+                                   feedback: coachFeedback, threshold: 85, onSkip: {})
+                            .padding(28)
                     }
                 }
             } controls: {
@@ -151,6 +173,17 @@ final class ReadmeScreenshots: XCTestCase {
         .frame(width: windowSize.width, height: windowSize.height)
     }
 
+    /// Puts the coach's ghost over the placeholder figure, as if the camera tracked it.
+    private func ghostAnchor() -> LiveSkeleton {
+        let skeleton = LiveSkeleton()
+        let size = CGSize(width: 1600, height: 900)
+        skeleton.update(joints: [
+            .leftShoulder: CGPoint(x: 870, y: 522), .rightShoulder: CGPoint(x: 730, y: 522),
+            .leftHip: CGPoint(x: 840, y: 351), .rightHip: CGPoint(x: 760, y: 351),
+        ], frameSize: size)
+        return skeleton
+    }
+
     private func fixtureMoments() -> [Moment] {
         let figures = ["figure.arms.open", "figure.stand", "figure.arms.open", "figure.stand"]
         return figures.enumerated().map { index, figure in
@@ -163,22 +196,46 @@ final class ReadmeScreenshots: XCTestCase {
 
     // MARK: Rendering
 
-    private func render(_ scenario: Scenario, to url: URL) throws {
-        let engine = TriggerEngine(cameras: CameraManager(), library: PhotoLibrary())
-        engine.mode = scenario.mode
+    /// Every pose figure in one grid, grouped like the pose library.
+    private func renderPoseGrid(to url: URL) throws {
+        let columns = Array(repeating: GridItem(.fixed(150), spacing: 12), count: 5)
+        let grid = LazyVGrid(columns: columns, spacing: 14) {
+            ForEach(BodybuildingPose.allCases) { pose in
+                VStack(spacing: 8) {
+                    PoseFigureView(pose: pose, highlighted: Set(pose.muscles.map(\.part)), progress: 1)
+                        .frame(width: 120, height: 170)
+                    Text(pose.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .frame(height: 32, alignment: .top)
+                }
+                .padding(.top, 12)
+                .frame(width: 150)
+                .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .padding(24)
+        .background(Theme.stage)
+        let renderer = ImageRenderer(content: grid)
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return XCTFail("No pose grid image") }
+        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: url)
+    }
 
+    private func renderWindow(_ content: some View, size: CGSize, title: String = "FlexCam", subtitle: String = "", to url: URL) throws {
         let window = NSWindow(
-            contentRect: CGRect(origin: CGPoint(x: -10_000, y: -10_000), size: windowSize),
+            contentRect: CGRect(origin: CGPoint(x: -10_000, y: -10_000), size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         // ARC owns the window; letting AppKit release it on close too would over-release it.
         window.isReleasedWhenClosed = false
-        window.title = "FlexCam"
-        window.subtitle = Strings.english.camerasLive(cameras.count)
+        window.title = title
+        window.subtitle = subtitle
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = NSHostingView(rootView: self.window(scenario, engine: engine))
+        window.contentView = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
         window.orderFrontRegardless()
         defer { window.close() }
         RunLoop.main.run(until: Date().addingTimeInterval(1.5))
@@ -191,12 +248,12 @@ final class ReadmeScreenshots: XCTestCase {
         }
         frameView.cacheDisplay(in: frameView.bounds, to: rep)
         guard let image = rep.cgImage else { return XCTFail("No image") }
-        try Self.writeFramed(image, to: url)
+        try Self.writeFramed(image, width: size.width, to: url)
     }
 
     /// Rounds the corners like a macOS window and adds a soft shadow on a transparent canvas.
-    private static func writeFramed(_ image: CGImage, to url: URL) throws {
-        let scale = CGFloat(image.width) / 1280
+    private static func writeFramed(_ image: CGImage, width: CGFloat, to url: URL) throws {
+        let scale = CGFloat(image.width) / width
         let margin = 48 * scale
         let size = CGSize(width: CGFloat(image.width) + margin * 2, height: CGFloat(image.height) + margin * 2)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
