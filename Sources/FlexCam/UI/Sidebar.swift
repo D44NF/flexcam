@@ -155,14 +155,37 @@ struct CameraRowContent: View {
 struct ModeSettings: View {
     @EnvironmentObject private var engine: TriggerEngine
     @Environment(\.strings) private var s
-    @State private var choosingRoutine = false
+    @State private var choosing: PoseList?
+
+    private enum PoseList: Identifiable {
+        case routine, coach
+        var id: Self { self }
+    }
 
     var body: some View {
         settings
-            .sheet(isPresented: $choosingRoutine) {
-                PoseLibraryView(selection: $engine.customRoutine) { choosingRoutine = false }
+            .sheet(item: $choosing) { list in
+                PoseLibraryView(selection: list == .routine ? $engine.customRoutine : $engine.coachPoses) { choosing = nil }
                     .frame(width: 920, height: 640)
             }
+    }
+
+    /// The poses in order, the current one in gold.
+    private func poseList(_ poses: [BodybuildingPose], current: BodybuildingPose?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(poses.enumerated()), id: \.offset) { index, pose in
+                HStack(spacing: 8) {
+                    Text("\(index + 1)")
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 16, alignment: .trailing)
+                    Text(pose.title)
+                        .foregroundStyle(current == pose ? Theme.gold : Color.primary)
+                }
+            }
+        }
+        .font(.callout)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
@@ -184,22 +207,9 @@ struct ModeSettings: View {
             Toggle(s.callOutPoses, isOn: $engine.voiceOn)
             Button(s.choosePoses) {
                 engine.customizeRoutine()
-                choosingRoutine = true
+                choosing = .routine
             }
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(engine.routinePoses.enumerated()), id: \.offset) { index, pose in
-                    HStack(spacing: 8) {
-                        Text("\(index + 1)")
-                            .monospacedDigit()
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 16, alignment: .trailing)
-                        Text(pose.title)
-                            .foregroundStyle(engine.cue == pose ? Theme.gold : Color.primary)
-                    }
-                }
-            }
-            .font(.callout)
-            .padding(.vertical, 4)
+            poseList(engine.routinePoses, current: engine.cue)
         case .handSign:
             Picker(s.countdown, selection: $engine.signCountdown) {
                 ForEach([0, 3, 5, 10], id: \.self) { Text($0 == 0 ? s.noCountdown : "\($0) s").tag($0) }
@@ -224,7 +234,15 @@ struct ModeSettings: View {
                 ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { Text("\($0.formatted()) s").tag($0) }
             }
             Toggle(s.speakCorrections, isOn: $engine.voiceOn)
+            Toggle(s.showGhost, isOn: $engine.showGhost)
+                .help(s.ghostNote)
             Toggle(s.showSkeleton, isOn: $engine.showSkeleton)
+            Text(s.coachPoses)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+            poseList(engine.coachPoses, current: engine.isWatching ? engine.coachTarget : nil)
+            Button(s.choosePoses) { choosing = .coach }
         }
     }
 }

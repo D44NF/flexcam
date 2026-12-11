@@ -113,7 +113,11 @@ struct Strings: Sendable {
     // AI coach
     let cue: @Sendable (FormCue) -> String
     let coachScore: @Sendable (Int) -> String
-    let coachNoPose: String
+    let coachPoses: String
+    let showGhost: String
+    let ghostNote: String
+    let skipPose: String
+    let coachLessonDone: String
     let coachLastShot: String
     let coachSourceAI: String
     let coachSourceRules: String
@@ -168,7 +172,7 @@ extension Strings {
             case .routine: "Calls out each pose like a judge, counts down, and shoots every camera. Photos are named after the pose."
             case .handSign: "Show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac."
             case .flexHold: "Hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose."
-            case .coach: "Recognizes your pose, scores your form and tells you what to fix. Shoots when the score is high and you hold still, then writes feedback on the photo, on your Mac with Apple Intelligence where available."
+            case .coach: "Teaches the poses you pick, one after another. A faded figure shows each pose over your camera, the coach scores how closely you match it and tells you what to fix, and shoots when the score is high and you hold still. Feedback on every photo comes from Apple Intelligence on your Mac where available."
             }
         },
         shutter: { action in
@@ -276,7 +280,11 @@ extension Strings {
 
         cue: englishCue,
         coachScore: { "Score \($0)" },
-        coachNoPose: "No pose yet",
+        coachPoses: "Poses to teach",
+        showGhost: "Demonstrate the pose on camera",
+        ghostNote: "A faded figure plays the pose over the detection camera, sized to your body, so you can copy it.",
+        skipPose: "Next pose",
+        coachLessonDone: "All poses done. Great session",
         coachLastShot: "Last shot",
         coachSourceAI: "Apple Intelligence",
         coachSourceRules: "Coach tips",
@@ -341,7 +349,7 @@ extension Strings {
             case .routine: "Sagt jede Pose wie ein Kampfrichter an, zählt runter und löst alle Kameras aus. Die Fotos werden nach der Pose benannt."
             case .handSign: "Zeig ein Peace-Zeichen oder heb eine Hand über den Kopf, um den Countdown zu starten. So musst du nie zum Mac zurück."
             case .flexHold: "Geh in eine Pose und halte sie still. FlexCam löst aus und wartet, bis du in die nächste Pose wechselst."
-            case .coach: "Erkennt deine Pose, bewertet die Ausführung und sagt dir, was du korrigieren sollst. Löst aus, wenn die Wertung hoch ist und du stillhältst, und schreibt danach Feedback zum Foto, auf dem Mac mit Apple Intelligence, wo verfügbar."
+            case .coach: "Bringt dir deine ausgewählten Posen nacheinander bei. Eine blasse Figur macht jede Pose im Kamerabild vor, der Coach bewertet, wie genau du sie triffst, sagt dir, was du korrigieren sollst, und löst aus, wenn die Wertung hoch ist und du stillhältst. Das Feedback zu jedem Foto kommt, wo verfügbar, von Apple Intelligence auf deinem Mac."
             }
         },
         shutter: { action in
@@ -449,7 +457,11 @@ extension Strings {
 
         cue: germanCue,
         coachScore: { "Wertung \($0)" },
-        coachNoPose: "Noch keine Pose",
+        coachPoses: "Posen zum Üben",
+        showGhost: "Pose im Kamerabild vormachen",
+        ghostNote: "Eine blasse Figur macht die Pose über der Erkennungskamera vor, passend zu deiner Größe, damit du sie nachmachen kannst.",
+        skipPose: "Nächste Pose",
+        coachLessonDone: "Alle Posen geschafft. Starke Session",
         coachLastShot: "Letztes Foto",
         coachSourceAI: "Apple Intelligence",
         coachSourceRules: "Coach-Tipps",
@@ -481,32 +493,61 @@ extension Strings {
     static var current: Strings { AppLanguage.stored.strings }
 
     private static func englishCue(_ cue: FormCue) -> String {
-        switch cue {
+        func your(_ side: Side, _ part: String) -> String {
+            switch side {
+            case .left: "your left \(part)"
+            case .right: "your right \(part)"
+            case .both: "both \(part)s"
+            }
+        }
+        return switch cue {
         case .stepBack: "Move back so your head and arms are in frame"
         case .moveToCenter: "Move to the center of the frame"
-        case .hitPose: "Hit a pose"
-        case .raiseElbows: "Raise both elbows to shoulder height"
-        case .raiseLeftElbow: "Raise your left elbow"
-        case .raiseRightElbow: "Raise your right elbow"
-        case .fistsHigher: "Bring your fists up to peak the biceps"
-        case .flareLats: "Flare your lats wider"
-        case .fistsTogether: "Pull your fists together"
-        case .handsBehindHead: "Put your hands behind your head"
+        case .hitPose: "Get into the pose"
+        case .faceCamera: "Face the camera"
+        case .turnSideways: "Turn sideways to the camera"
+        case .turnAround: "Turn your back to the camera"
+        case let .raiseElbow(side): "Raise \(your(side, "elbow"))"
+        case let .lowerElbow(side): "Lower \(your(side, "elbow"))"
+        case let .elbowOut(side): "Take \(your(side, "elbow")) wider"
+        case let .elbowIn(side): "Bring \(your(side, "elbow")) in"
+        case let .raiseFist(side): "Raise \(your(side, "fist"))"
+        case let .lowerFist(side): "Lower \(your(side, "fist"))"
+        case let .fistOut(side): "Move \(your(side, "fist")) out"
+        case let .fistIn(side): side == .both ? "Pull your fists together" : "Bring \(your(side, "fist")) in"
         }
     }
 
     private static func germanCue(_ cue: FormCue) -> String {
-        switch cue {
+        func elbow(_ side: Side) -> String {
+            switch side {
+            case .left: "deinen linken Ellbogen"
+            case .right: "deinen rechten Ellbogen"
+            case .both: "beide Ellbogen"
+            }
+        }
+        func fist(_ side: Side) -> String {
+            switch side {
+            case .left: "deine linke Faust"
+            case .right: "deine rechte Faust"
+            case .both: "beide Fäuste"
+            }
+        }
+        return switch cue {
         case .stepBack: "Rück zurück, damit Kopf und Arme ins Bild passen"
         case .moveToCenter: "Rück in die Bildmitte"
-        case .hitPose: "Geh in eine Pose"
-        case .raiseElbows: "Heb beide Ellbogen auf Schulterhöhe"
-        case .raiseLeftElbow: "Heb deinen linken Ellbogen"
-        case .raiseRightElbow: "Heb deinen rechten Ellbogen"
-        case .fistsHigher: "Fäuste höher, Bizeps spitz machen"
-        case .flareLats: "Lats breiter machen"
-        case .fistsTogether: "Fäuste zusammenziehen"
-        case .handsBehindHead: "Hände hinter den Kopf"
+        case .hitPose: "Geh in die Pose"
+        case .faceCamera: "Dreh dich zur Kamera"
+        case .turnSideways: "Dreh dich seitlich zur Kamera"
+        case .turnAround: "Dreh der Kamera den Rücken zu"
+        case let .raiseElbow(side): "Heb \(elbow(side))"
+        case let .lowerElbow(side): "Senk \(elbow(side))"
+        case let .elbowOut(side): "Nimm \(elbow(side)) weiter nach außen"
+        case let .elbowIn(side): "Nimm \(elbow(side)) näher an den Körper"
+        case let .raiseFist(side): "Heb \(fist(side))"
+        case let .lowerFist(side): "Senk \(fist(side))"
+        case let .fistOut(side): "Nimm \(fist(side)) weiter nach außen"
+        case let .fistIn(side): side == .both ? "Zieh die Fäuste zusammen" : "Nimm \(fist(side)) zur Mitte"
         }
     }
 }

@@ -63,8 +63,8 @@ struct StageView: View {
                 } else {
                     CameraGrid()
                 }
-                if engine.mode == .coach && engine.isWatching {
-                    CoachPanel(report: engine.coachReport, feedback: engine.coachFeedback, threshold: engine.coachThreshold)
+                if let coachPanel {
+                    coachPanel
                         .padding(28)
                         .transition(.opacity)
                 }
@@ -79,6 +79,22 @@ struct StageView: View {
                 .frame(width: 0, height: 0)
                 .opacity(0)
         }
+    }
+
+    /// Stays up after the last pose, so the feedback on the final photo can still be read.
+    private var coachPanel: CoachPanel? {
+        guard engine.mode == .coach, engine.isWatching || engine.coachFeedback != nil else { return nil }
+        let watching = engine.isWatching
+        let step: (Int, Int)? = watching ? (engine.coachIndex + 1, engine.coachPoses.count) : nil
+        let onSkip: (() -> Void)? = watching ? { [engine] in engine.skipCoachPose() } : nil
+        return CoachPanel(
+            target: watching ? engine.coachTarget : nil,
+            step: step,
+            report: engine.coachReport,
+            feedback: engine.coachFeedback,
+            threshold: engine.coachThreshold,
+            onSkip: onSkip
+        )
     }
 
     private func flash() {

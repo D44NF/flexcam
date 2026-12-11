@@ -60,6 +60,15 @@ final class TriggerEngine: ObservableObject {
     }
     @Published var soundsOn: Bool { didSet { defaults.set(soundsOn, forKey: "soundsOn") } }
     @Published var coachThreshold: Int { didSet { defaults.set(coachThreshold, forKey: "coachThreshold") } }
+    @Published var coachPoses: [BodybuildingPose] {
+        didSet {
+            defaults.set(coachPoses.map(\.rawValue), forKey: "coachPoses")
+            if coachIndex >= coachPoses.count { coachIndex = 0 }
+        }
+    }
+    @Published var showGhost: Bool { didSet { defaults.set(showGhost, forKey: "showGhost") } }
+    /// Which of `coachPoses` the coach is teaching right now.
+    @Published private(set) var coachIndex = 0
 
     @Published private(set) var countdown: Int?
     @Published private(set) var routineProgress: Progress?
@@ -125,12 +134,25 @@ final class TriggerEngine: ObservableObject {
         showSkeleton = defaults.object(forKey: "showSkeleton") as? Bool ?? true
         soundsOn = defaults.object(forKey: "soundsOn") as? Bool ?? true
         coachThreshold = defaults.object(forKey: "coachThreshold") as? Int ?? 85
+        // Front-facing poses work seated at a desk, where most people use the coach.
+        coachPoses = Self.storedPoses(defaults, key: "coachPoses")
+            ?? [.frontDoubleBiceps, .frontLatSpread, .sideChest, .absAndThighs, .mostMuscular]
+        showGhost = defaults.object(forKey: "showGhost") as? Bool ?? true
 
         analyzer.onSample = { [weak self] sample in self?.handle(sample) }
         cameras.detectionHandler = { [analyzer] buffer in analyzer.process(buffer) }
     }
 
     var canShoot: Bool { !cameras.activeFeeds.isEmpty }
+
+    var coachTarget: BodybuildingPose? {
+        coachPoses.indices.contains(coachIndex) ? coachPoses[coachIndex] : nil
+    }
+
+    /// Moves the coach on to the next pose without a photo.
+    func skipCoachPose() {
+        advanceCoach(after: nil)
+    }
 
     var routinePoses: [BodybuildingPose] {
         routinePreset == .custom ? customRoutine : routinePreset.poses
@@ -175,7 +197,7 @@ final class TriggerEngine: ObservableObject {
         case .coach:
             if awaitingReset { return .moveToNextPose }
             guard personInView, let coachReport else { return .stepIntoFrame }
-            if let pose = coachReport.pose, coachReport.score >= coachThreshold { return .coachReady(pose) }
+            if coachReport.score >= coachThreshold { return .coachReady(coachReport.pose) }
             return coachReport.cues.first.map { .coachCue($0) } ?? .coachCue(.hitPose)
         default:
             return nil
@@ -229,6 +251,26 @@ final class TriggerEngine: ObservableObject {
         awaitingReset = false
         isWatching = true
         analyzer.kind = mode.detection
+        if mode == .coach {
+            coachIndex = 0
+            coachFeedback = nil
+            if let coachTarget { speak(Strings.current.callout(coachTarget)) }
+        }
+    }
+
+    /// Goes to the next pose, or ends the lesson after the last one. `score` is said first when a photo was taken.
+    private func advanceCoach(after score: Int?) {
+        coachIndex += 1
+        resetDetection()
+        // After a photo, wait for a move first: the next pose can have the same arms (abs and thighs, then vacuum).
+        awaitingReset = score != nil
+        let s = Strings.current
+        let next = coachTarget.map(s.callout) ?? s.coachLessonDone
+        speak(score.map { "\(s.coachScore($0)). \(next)" } ?? next)
+        if coachTarget == nil {
+            stopWatching()
+            coachIndex = 0
+        }
     }
 
     private func stopWatching() {
@@ -340,19 +382,19 @@ final class TriggerEngine: ObservableObject {
             }
         case .coach:
             upperBodyInFrame = sample.upperBodyInFrame
-            recognizedPose = poseVote.add(sample.pose)
+            guard let target = coachTarget else { break }
             let report = sample.personInView
-                ? FormCoach.assess(sample.joints, frameSize: sample.frameSize, pose: recognizedPose)
+                ? FormCoach.assess(sample.joints, frameSize: sample.frameSize, target: target)
                 : nil
             coachReport = report
-            let ready = report.map { $0.pose != nil && $0.score >= coachThreshold } ?? false
+            let ready = report.map { $0.score >= coachThreshold } ?? false
             if !awaitingReset, let status { speakCoaching(Strings.current.status(status)) }
             handleHold(motion: sample.motion, ready: ready, cooledDown: cooledDown) { [self] in
-                await capture(label: report?.pose?.title)
-                guard let report, let pose = report.pose else { return }
-                speak(Strings.current.coachScore(report.score))
+                await capture(label: target.title)
+                guard let report else { return }
+                advanceCoach(after: report.score)
                 // The model can take a few seconds; don't hold up the next pose for it.
-                Task { coachFeedback = await ShotFeedback.write(pose: pose, report: report, strings: Strings.current) }
+                Task { coachFeedback = await ShotFeedback.write(pose: target, report: report, strings: Strings.current) }
             }
         default:
             break
@@ -363,7 +405,8 @@ final class TriggerEngine: ObservableObject {
     private func speakCoaching(_ line: String) {
         let since = Date().timeIntervalSince(lastCueSpeech)
         let due = line == lastSpokenLine ? since > Tuning.cueRepeat : since > Tuning.cueGap
-        guard voiceOn, due else { return }
+        // Never cut off a call-out or a score.
+        guard voiceOn, due, !speech.isSpeaking else { return }
         lastSpokenLine = line
         lastCueSpeech = Date()
         speak(line)

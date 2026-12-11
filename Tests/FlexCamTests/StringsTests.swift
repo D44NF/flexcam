@@ -22,15 +22,22 @@ final class StringsTests: XCTestCase {
     }
 
     func testCoachFeedbackWithoutTheModel() {
-        XCTAssertEqual(Strings.english.coachFallback(80, .raiseLeftElbow), "Score 80. Next time: raise your left elbow.")
+        XCTAssertEqual(Strings.english.coachFallback(80, .raiseElbow(.left)), "Score 80. Next time: raise your left elbow.")
         XCTAssertEqual(Strings.german.coachFallback(96, nil), "Wertung 96. Saubere Pose, genau so halten.")
     }
 
+    func testCorrectionsNameTheArm() {
+        XCTAssertEqual(Strings.english.cue(.raiseElbow(.both)), "Raise both elbows")
+        XCTAssertEqual(Strings.english.cue(.fistIn(.both)), "Pull your fists together")
+        XCTAssertEqual(Strings.german.cue(.raiseFist(.left)), "Heb deine linke Faust")
+        XCTAssertEqual(Strings.german.cue(.elbowOut(.right)), "Nimm deinen rechten Ellbogen weiter nach außen")
+    }
+
     func testCoachPromptCarriesPoseScoreAndCorrections() {
-        let prompt = Strings.german.coachPrompt(.frontLatSpread, 72, [.flareLats, .stepBack])
+        let prompt = Strings.german.coachPrompt(.frontLatSpread, 72, [.elbowOut(.both), .stepBack])
         XCTAssertTrue(prompt.contains("Front lat spread"))
         XCTAssertTrue(prompt.contains("72 von 100"))
-        XCTAssertTrue(prompt.contains("Lats breiter machen"))
+        XCTAssertTrue(prompt.contains("beide Ellbogen weiter nach außen"))
         XCTAssertTrue(Strings.german.coachInstructions.contains("auf Deutsch"))
         XCTAssertTrue(Strings.english.coachInstructions.contains("in English"))
     }

@@ -56,7 +56,7 @@ final class ReadmeScreenshots: XCTestCase {
             switch self {
             case .routine: .routineProgress(pose: 1, of: 8)
             case .flexHold: .holdPose(.frontDoubleBiceps)
-            case .coach: .coachCue(.raiseLeftElbow)
+            case .coach: .coachCue(.raiseElbow(.left))
             }
         }
         var cue: BodybuildingPose? { self == .routine ? .frontDoubleBiceps : nil }
@@ -65,7 +65,7 @@ final class ReadmeScreenshots: XCTestCase {
         var shutter: ShutterAction { self == .routine ? .cancel : .stopWatching }
     }
 
-    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseLeftElbow, .fistsHigher])
+    private let coachReport = FormReport(pose: .frontDoubleBiceps, score: 82, cues: [.raiseElbow(.left), .raiseFist(.both)], mirrored: false)
     private let coachFeedback = CoachFeedback(
         pose: .backDoubleBiceps,
         score: 91,
@@ -141,7 +141,9 @@ final class ReadmeScreenshots: XCTestCase {
                         }
                     }
                     if scenario == .coach {
-                        CoachPanel(report: coachReport, feedback: coachFeedback, threshold: 85).padding(28)
+                        CoachPanel(target: .frontDoubleBiceps, step: (1, 5), report: coachReport,
+                                   feedback: coachFeedback, threshold: 85, onSkip: {})
+                            .padding(28)
                     }
                 }
             } controls: {
