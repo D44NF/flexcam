@@ -13,6 +13,7 @@
   <a href="#install">Install</a> ·
   <a href="#everything-it-does">Features</a> ·
   <a href="#trigger-modes">Trigger modes</a> ·
+  <a href="#pose-library">Pose library</a> ·
   <a href="#ai-coach">AI coach</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#building">Build it yourself</a> ·
@@ -55,8 +56,23 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 
 ### Routines
 - **Bodybuilding mandatories** — front double biceps, front lat spread, side chest, back double biceps, back lat spread, side triceps, abdominals and thighs, most muscular.
-- **Classic Physique** — front double biceps, side chest, back double biceps, abdominals and thighs, favorite classic pose.
+- **Classic Physique** — front double biceps, side chest, back double biceps, abdominals and thighs, vacuum.
 - **Progress check-in** — front, side and back relaxed, plus front and back double biceps, for consistent progress photos.
+- **Your own poses** — pick any poses from the library and drag them into the order you want. FlexCam remembers the routine.
+
+### Pose library
+- **20 poses** — the eight bodybuilding mandatories, the three quarter turns, classic poses (vacuum, overhead double biceps, front single biceps, hands-on-hips most muscular), legends (Arnold's three-quarter back, the Zane pose, Sergio Oliva's victory pose) and the Men's Physique front and back poses.
+- **Shown, not just named** — click a pose and a figure moves from relaxed into the pose, on a loop, with the muscles it shows lit up in gold.
+- **How to hit it** — the muscles it targets, four steps, and one coach's tip, in English and German.
+- Open it with the figure button in the toolbar or **⇧⌘P**, or from **Choose Poses…** to build a routine.
+
+<p align="center">
+  <img src="docs/assets/readme/pose-library.png" width="760" alt="The pose library: a list of poses grouped into mandatory poses, quarter turns, classic poses, legends and Men's Physique, with Arnold three-quarter back selected, its figure with biceps and back lit in gold, the muscles it shows and four steps to hit it">
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/poses.png" width="640" alt="All 20 pose figures in a grid, from front double biceps to the Physique back pose, with the muscles each pose shows in gold">
+</p>
 
 ### AI coach
 - **Live form score** — 0 to 100 for the pose you're holding, from how the pose is built: elbow height and symmetry in a double biceps, how wide the lats flare, how close the fists are in a most muscular, whether your head and arms fit in the frame and you're centered.
@@ -82,7 +98,7 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 - English and German. Switch in **Settings** (⌘,) and the whole stage updates immediately; call-outs, corrections and the AI coach's notes follow. Pose names stay English in both, just like on stage.
 
 ### Keyboard
-- **Space** presses the shutter, **Esc** stops a countdown, routine or detection, **⌘1–⌘6** switch modes.
+- **Space** presses the shutter, **Esc** stops a countdown, routine or detection, **⌘1–⌘6** switch modes, **⇧⌘P** opens the pose library.
 
 <p align="center">
   <img src="docs/assets/readme/stage-flex-hold.png" width="760" alt="FlexCam in Flex and hold mode: the detection camera is outlined in gold, the status reads Front double biceps. Hold it, and the shutter ring is two thirds full">
@@ -96,6 +112,8 @@ macOS has no multi-camera capture session, so FlexCam runs one `AVCaptureSession
 Detection runs on the detection camera's video frames, about ten times a second. The Vision framework finds body joints first (`VNDetectHumanBodyPoseRequest`), then looks for hands in a square just past each wrist along the forearm (`VNDetectHumanHandPoseRequest` with a region of interest), so even small hands at full-body distance get enough pixels. A peace sign is two extended fingers with the other two folded; a raised hand is a wrist well above the head with the elbow above the shoulder, or, when the fist leaves the top of the frame, an elbow above the face. Distances are measured in torso lengths, shoulders to hips. When you sit at a desk and the hips are hidden, shoulder width and upper arm length stand in for them, and because a 2D projection only ever shortens a length, the longest of these estimates wins. "Holding still" compares the skeleton with where it was half a second earlier, in torso lengths per second, using the second-largest joint movement — a pose change often moves just one arm, and one glitchy joint shouldn't count. Pose recognition is a small set of geometric rules on the 2D skeleton — elbow height, forearm direction, where the wrists are relative to the shoulders and hips, whether the face is visible — and a pose has to win a majority of recent frames before it counts.
 
 The AI coach scores the recognized pose with the same geometry, measured in torso lengths so it doesn't matter how far you are from the camera. After a shot, it hands the pose, score and open corrections to Apple's on-device `SystemLanguageModel` (FoundationModels) with instructions in the app's language. FoundationModels is weak-linked, so FlexCam still runs on macOS 14 and 15 and uses its own tips there.
+
+Each pose in the library is a 2D figure in torso units, the way the camera sees it. The animation swings the arms around the shoulder and elbow from a relaxed stance into the pose, so limbs keep their length instead of cutting through the body, and the figure is drawn with a SwiftUI `Canvas`.
 
 Everything else is native SwiftUI, with no third-party dependencies.
 
