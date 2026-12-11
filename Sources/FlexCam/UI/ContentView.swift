@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var cameras: CameraManager
     @EnvironmentObject private var library: PhotoLibrary
     @Environment(\.strings) private var s
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -20,6 +21,14 @@ struct ContentView: View {
             }
             .navigationTitle("FlexCam")
             .navigationSubtitle(s.camerasLive(cameras.activeFeeds.count))
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { openWindow(id: "poses") } label: {
+                        Label(s.poseLibrary, systemImage: "figure.strengthtraining.traditional")
+                    }
+                    .help(s.poseLibrary)
+                }
+            }
         }
         .frame(minWidth: 1000, minHeight: 640)
         .alert(s.errorTitle, isPresented: errorShown) {

@@ -46,6 +46,7 @@ final class TriggerEngine: ObservableObject {
     }
     @Published var timerSeconds: Int { didSet { defaults.set(timerSeconds, forKey: "timerSeconds") } }
     @Published var routinePreset: RoutinePreset { didSet { defaults.set(routinePreset.rawValue, forKey: "routinePreset") } }
+    @Published var customRoutine: [BodybuildingPose] { didSet { defaults.set(customRoutine.map(\.rawValue), forKey: "customRoutine") } }
     @Published var routineSeconds: Int { didSet { defaults.set(routineSeconds, forKey: "routineSeconds") } }
     @Published var signCountdown: Int { didSet { defaults.set(signCountdown, forKey: "signCountdown") } }
     @Published var holdSeconds: Double { didSet { defaults.set(holdSeconds, forKey: "holdSeconds") } }
@@ -115,6 +116,7 @@ final class TriggerEngine: ObservableObject {
         mode = TriggerMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .routine
         timerSeconds = defaults.object(forKey: "timerSeconds") as? Int ?? 5
         routinePreset = RoutinePreset(rawValue: defaults.string(forKey: "routinePreset") ?? "") ?? .bodybuilding
+        customRoutine = Self.storedPoses(defaults, key: "customRoutine") ?? RoutinePreset.bodybuilding.poses
         routineSeconds = defaults.object(forKey: "routineSeconds") as? Int ?? 5
         signCountdown = defaults.object(forKey: "signCountdown") as? Int ?? 3
         holdSeconds = defaults.object(forKey: "holdSeconds") as? Double ?? 1.0
@@ -129,6 +131,21 @@ final class TriggerEngine: ObservableObject {
     }
 
     var canShoot: Bool { !cameras.activeFeeds.isEmpty }
+
+    var routinePoses: [BodybuildingPose] {
+        routinePreset == .custom ? customRoutine : routinePreset.poses
+    }
+
+    /// Switches to the custom routine, starting from the current preset's poses.
+    func customizeRoutine() {
+        guard routinePreset != .custom else { return }
+        customRoutine = routinePreset.poses
+        routinePreset = .custom
+    }
+
+    private static func storedPoses(_ defaults: UserDefaults, key: String) -> [BodybuildingPose]? {
+        defaults.stringArray(forKey: key)?.compactMap(BodybuildingPose.init(rawValue:))
+    }
 
     var shutterAction: ShutterAction {
         if isBusy { return .cancel }
@@ -262,7 +279,8 @@ final class TriggerEngine: ObservableObject {
     }
 
     private func runRoutine() async {
-        let poses = routinePreset.poses
+        let poses = routinePoses
+        guard !poses.isEmpty else { return }
         routineProgress = Progress(taken: 0, total: poses.count)
         for (index, pose) in poses.enumerated() {
             cue = pose

@@ -155,8 +155,18 @@ struct CameraRowContent: View {
 struct ModeSettings: View {
     @EnvironmentObject private var engine: TriggerEngine
     @Environment(\.strings) private var s
+    @State private var choosingRoutine = false
 
     var body: some View {
+        settings
+            .sheet(isPresented: $choosingRoutine) {
+                PoseLibraryView(selection: $engine.customRoutine) { choosingRoutine = false }
+                    .frame(width: 920, height: 640)
+            }
+    }
+
+    @ViewBuilder
+    private var settings: some View {
         switch engine.mode {
         case .instant:
             EmptyView()
@@ -172,8 +182,12 @@ struct ModeSettings: View {
                 ForEach([3, 5, 8, 10], id: \.self) { Text("\($0) s").tag($0) }
             }
             Toggle(s.callOutPoses, isOn: $engine.voiceOn)
+            Button(s.choosePoses) {
+                engine.customizeRoutine()
+                choosingRoutine = true
+            }
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(engine.routinePreset.poses.enumerated()), id: \.offset) { index, pose in
+                ForEach(Array(engine.routinePoses.enumerated()), id: \.offset) { index, pose in
                     HStack(spacing: 8) {
                         Text("\(index + 1)")
                             .monospacedDigit()

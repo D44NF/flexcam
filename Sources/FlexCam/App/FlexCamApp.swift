@@ -39,6 +39,16 @@ struct FlexCamApp: App {
             }
         }
 
+        Window(language.strings.poseLibrary, id: "poses") {
+            PoseLibraryView()
+                .environment(\.strings, language.strings)
+                .preferredColorScheme(.dark)
+                .tint(Theme.gold)
+                .frame(minWidth: 820, minHeight: 560)
+        }
+        .defaultSize(width: 960, height: 700)
+        .keyboardShortcut("p", modifiers: [.command, .shift])
+
         Settings {
             SettingsView()
                 .environmentObject(language)
