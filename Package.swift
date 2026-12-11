@@ -7,7 +7,9 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "FlexCam",
-            path: "Sources/FlexCam"
+            path: "Sources/FlexCam",
+            // FoundationModels only exists on macOS 26 and later; weak linking keeps macOS 14 and 15 launching.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"])]
         ),
         .testTarget(
             name: "FlexCamTests",
