@@ -1,4 +1,6 @@
 import AppKit
+import Metal
+import SceneKit
 import SwiftUI
 import XCTest
 @testable import FlexCam
@@ -27,7 +29,6 @@ final class ReadmeScreenshots: XCTestCase {
         let library = PoseLibraryView(
             selection: .constant([.frontDoubleBiceps, .vacuum, .arnoldThreeQuarterBack, .victoryPose, .zanePose]),
             focused: .arnoldThreeQuarterBack,
-            figureProgress: 1,
             onDone: {}
         )
         .environment(\.strings, Strings.english)
@@ -36,6 +37,46 @@ final class ReadmeScreenshots: XCTestCase {
         try renderWindow(library, size: CGSize(width: 1100, height: 760), title: Strings.english.poseLibrary,
                          to: output.appendingPathComponent("pose-library.png"))
         try renderPoseGrid(to: output.appendingPathComponent("poses.png"))
+    }
+
+    /// Every pose's mannequin. A test of its own, because SceneKit has to render offscreen
+    /// instead of through ImageRenderer, which can't draw an SCNView.
+    func testRenderMannequins() throws {
+        guard let directory = ProcessInfo.processInfo.environment["FLEXCAM_SCREENSHOTS_DIR"] else {
+            throw XCTSkip("Set FLEXCAM_SCREENSHOTS_DIR to render the README screenshots.")
+        }
+        let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+        let snapshots = BodybuildingPose.allCases.map { pose in
+            let scene = Mannequin.scene(for: pose)
+            renderer.scene = scene
+            renderer.pointOfView = scene.rootNode.childNode(withName: "camera", recursively: false)
+            return renderer.snapshot(atTime: 0, with: CGSize(width: 240, height: 340), antialiasingMode: .multisampling4X)
+        }
+        let columns = Array(repeating: GridItem(.fixed(150), spacing: 12), count: 5)
+        let grid = LazyVGrid(columns: columns, spacing: 14) {
+            ForEach(Array(zip(BodybuildingPose.allCases, snapshots)), id: \.0) { pose, snapshot in
+                VStack(spacing: 8) {
+                    Image(nsImage: snapshot)
+                        .resizable()
+                        .frame(width: 120, height: 170)
+                    Text(pose.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .frame(height: 32, alignment: .top)
+                }
+                .padding(.top, 12)
+                .frame(width: 150)
+                .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .padding(24)
+        .background(Theme.stage)
+        let image = ImageRenderer(content: grid)
+        image.scale = 2
+        guard let cgImage = image.cgImage else { return XCTFail("No mannequin grid image") }
+        let url = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent("mannequins.png")
+        try NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])!.write(to: url)
     }
 
     // MARK: Scenarios

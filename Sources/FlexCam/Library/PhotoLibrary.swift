@@ -20,6 +20,9 @@ struct Moment: Identifiable {
     /// The pose, when the routine called it or detection recognized it.
     let label: String?
     let shots: [Shot]
+
+    /// Labels are always pose titles, which stay English in every language.
+    var pose: BodybuildingPose? { BodybuildingPose.allCases.first { $0.title == label } }
 }
 
 @MainActor

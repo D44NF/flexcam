@@ -1,19 +1,16 @@
 import SwiftUI
 
-/// Every pose with an animated figure, the muscles it shows and how to hit it.
+/// Every pose with its 3D figure, the muscles it shows and how to hit it.
 /// With a `selection`, rows get a checkbox and the chosen poses can be dragged into order.
 struct PoseLibraryView: View {
     var selection: Binding<[BodybuildingPose]>?
-    /// Freezes the figure for screenshots; nil animates it.
-    var figureProgress: CGFloat?
     var onDone: (() -> Void)?
     @State private var focused: BodybuildingPose?
     @Environment(\.strings) private var s
 
     init(selection: Binding<[BodybuildingPose]>? = nil, focused: BodybuildingPose? = nil,
-         figureProgress: CGFloat? = nil, onDone: (() -> Void)? = nil) {
+         onDone: (() -> Void)? = nil) {
         self.selection = selection
-        self.figureProgress = figureProgress
         self.onDone = onDone
         _focused = State(initialValue: focused ?? selection?.wrappedValue.first ?? .frontDoubleBiceps)
     }
@@ -25,7 +22,6 @@ struct PoseLibraryView: View {
                 Rectangle().fill(Theme.hairline).frame(width: 1)
                 PoseDetail(
                     pose: focused ?? .frontDoubleBiceps,
-                    progress: figureProgress,
                     isSelected: selection.map { $0.wrappedValue.contains(focused ?? .frontDoubleBiceps) },
                     onToggle: { toggle(focused ?? .frontDoubleBiceps) }
                 )
@@ -82,8 +78,8 @@ struct PoseLibraryView: View {
                     .foregroundStyle(.tertiary)
                     .frame(width: 18, alignment: .trailing)
             }
-            PoseFigureView(pose: pose, progress: 1, color: Color(white: 0.75))
-                .frame(width: 26, height: 40)
+            MannequinThumbnail(pose: pose)
+                .frame(width: 30, height: 46)
             VStack(alignment: .leading, spacing: 1) {
                 Text(pose.title).lineLimit(1)
                 Text(pose.muscles.prefix(3).map(s.muscle).joined(separator: " · "))
@@ -116,10 +112,9 @@ struct PoseLibraryView: View {
     }
 }
 
-/// One pose explained: the animated figure with its muscles lit, then how to hit it.
+/// One pose explained: the turnable figure with its flexed muscles in red, then how to hit it.
 struct PoseDetail: View {
     let pose: BodybuildingPose
-    let progress: CGFloat?
     /// nil when the library isn't choosing poses.
     let isSelected: Bool?
     let onToggle: () -> Void
@@ -132,11 +127,11 @@ struct PoseDetail: View {
                 ZStack {
                     LinearGradient(colors: [Color(white: 0.13), Color(white: 0.05)], startPoint: .top, endPoint: .bottom)
                     RadialGradient(colors: [Theme.gold.opacity(0.22), .clear], center: .top, startRadius: 0, endRadius: 320)
-                    PoseFigureView(pose: pose, highlighted: Set(pose.muscles.map(\.part)), progress: progress)
-                        .padding(.vertical, 22)
-                        .id(pose)
+                    // Kept across poses, so switching swaps the scene instead of setting up a new 3D view.
+                    PoseMannequinView(pose: pose)
+                        .padding(.vertical, 12)
                 }
-                .frame(height: 300)
+                .frame(height: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
 
@@ -165,12 +160,13 @@ struct PoseDetail: View {
                 heading(s.musclesHeading)
                 FlowLayout(spacing: 6) {
                     ForEach(pose.muscles, id: \.self) { muscle in
+                        // Red like the figure's flexed muscles.
                         Text(s.muscle(muscle))
                             .font(.callout.weight(.medium))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Theme.gold.opacity(0.16), in: Capsule())
-                            .foregroundStyle(Theme.gold)
+                            .background(Theme.flex.opacity(0.16), in: Capsule())
+                            .foregroundStyle(Theme.flex)
                     }
                 }
 

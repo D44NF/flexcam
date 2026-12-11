@@ -152,6 +152,36 @@ struct CameraRowContent: View {
     }
 }
 
+/// A pose in the sidebar's list; clicking it shows the pose's mannequin.
+private struct PoseListRow: View {
+    let number: Int
+    let pose: BodybuildingPose
+    let isCurrent: Bool
+    @State private var showsFigure = false
+    @Environment(\.strings) private var s
+
+    var body: some View {
+        Button { showsFigure.toggle() } label: {
+            HStack(spacing: 8) {
+                Text("\(number)")
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 16, alignment: .trailing)
+                Text(pose.title)
+                    .foregroundStyle(isCurrent ? Theme.gold : Color.primary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(s.showFigure)
+        .popover(isPresented: $showsFigure, arrowEdge: .trailing) {
+            PoseCard(pose: pose)
+                .padding(6)
+        }
+    }
+}
+
 struct ModeSettings: View {
     @EnvironmentObject private var engine: TriggerEngine
     @Environment(\.strings) private var s
@@ -174,14 +204,7 @@ struct ModeSettings: View {
     private func poseList(_ poses: [BodybuildingPose], current: BodybuildingPose?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(poses.enumerated()), id: \.offset) { index, pose in
-                HStack(spacing: 8) {
-                    Text("\(index + 1)")
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
-                        .frame(width: 16, alignment: .trailing)
-                    Text(pose.title)
-                        .foregroundStyle(current == pose ? Theme.gold : Color.primary)
-                }
+                PoseListRow(number: index + 1, pose: pose, isCurrent: current == pose)
             }
         }
         .font(.callout)
