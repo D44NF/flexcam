@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 
 enum TriggerMode: String, CaseIterable, Identifiable {
-    case instant, timer, routine, handSign, flexHold
+    case instant, timer, routine, handSign, flexHold, coach
 
     var id: String { rawValue }
 
@@ -13,13 +13,14 @@ enum TriggerMode: String, CaseIterable, Identifiable {
         case .routine: "list.number"
         case .handSign: "hand.raised"
         case .flexHold: "figure.arms.open"
+        case .coach: "brain.head.profile"
         }
     }
 
     var detection: DetectionKind? {
         switch self {
         case .handSign: .hands
-        case .flexHold: .body
+        case .flexHold, .coach: .body
         default: nil
         }
     }
@@ -57,6 +58,7 @@ final class TriggerEngine: ObservableObject {
         }
     }
     @Published var soundsOn: Bool { didSet { defaults.set(soundsOn, forKey: "soundsOn") } }
+    @Published var coachThreshold: Int { didSet { defaults.set(coachThreshold, forKey: "coachThreshold") } }
 
     @Published private(set) var countdown: Int?
     @Published private(set) var routineProgress: Progress?
@@ -71,6 +73,10 @@ final class TriggerEngine: ObservableObject {
     @Published private(set) var recognizedPose: BodybuildingPose?
     @Published private(set) var awaitingReset = false
     @Published private(set) var flashCount = 0
+    /// The coach's live judgment of the current pose.
+    @Published private(set) var coachReport: FormReport?
+    /// Feedback on the last photo the coach took.
+    @Published private(set) var coachFeedback: CoachFeedback?
 
     let cameras: CameraManager
     let library: PhotoLibrary
@@ -86,6 +92,8 @@ final class TriggerEngine: ObservableObject {
     private var releaseStreak = 0
     private var stillSince: Date?
     private var poseVote = PoseVote()
+    private var lastSpokenLine: String?
+    private var lastCueSpeech = Date.distantPast
 
     private enum Tuning {
         static let cooldown: TimeInterval = 1.5
@@ -96,6 +104,9 @@ final class TriggerEngine: ObservableObject {
         static let stillMotion = 0.15
         static let movedMotion = 0.6
         static let tickFrom = 3
+        // Spoken corrections: a new cue after a short pause, the same cue again only after a while.
+        static let cueGap: TimeInterval = 2.5
+        static let cueRepeat: TimeInterval = 7
     }
 
     init(cameras: CameraManager, library: PhotoLibrary) {
@@ -111,6 +122,7 @@ final class TriggerEngine: ObservableObject {
         voiceOn = defaults.object(forKey: "voiceOn") as? Bool ?? true
         showSkeleton = defaults.object(forKey: "showSkeleton") as? Bool ?? true
         soundsOn = defaults.object(forKey: "soundsOn") as? Bool ?? true
+        coachThreshold = defaults.object(forKey: "coachThreshold") as? Int ?? 85
 
         analyzer.onSample = { [weak self] sample in self?.handle(sample) }
         cameras.detectionHandler = { [analyzer] buffer in analyzer.process(buffer) }
@@ -124,7 +136,7 @@ final class TriggerEngine: ObservableObject {
         case .instant: return .takePhoto
         case .timer: return .startTimer
         case .routine: return .startRoutine
-        case .handSign, .flexHold: return isWatching ? .stopWatching : .startWatching
+        case .handSign, .flexHold, .coach: return isWatching ? .stopWatching : .startWatching
         }
     }
 
@@ -143,6 +155,11 @@ final class TriggerEngine: ObservableObject {
             if let recognizedPose { return .holdPose(recognizedPose) }
             if !feetInView { return .stepBack }
             return .hitPose(onlyRecognized: onlyRecognizedPoses)
+        case .coach:
+            if awaitingReset { return .moveToNextPose }
+            guard personInView, let coachReport else { return .stepIntoFrame }
+            if let pose = coachReport.pose, coachReport.score >= coachThreshold { return .coachReady(pose) }
+            return coachReport.cues.first.map { .coachCue($0) } ?? .coachCue(.hitPose)
         default:
             return nil
         }
@@ -165,7 +182,7 @@ final class TriggerEngine: ObservableObject {
             }
         case .routine:
             run { [self] in await runRoutine() }
-        case .handSign, .flexHold:
+        case .handSign, .flexHold, .coach:
             isWatching ? stopWatching() : startWatching()
         }
     }
@@ -211,6 +228,8 @@ final class TriggerEngine: ObservableObject {
         stillSince = nil
         poseVote.reset()
         recognizedPose = nil
+        coachReport = nil
+        lastSpokenLine = nil
         progress = 0
         personInView = false
         feetInView = false
@@ -297,10 +316,39 @@ final class TriggerEngine: ObservableObject {
         case .flexHold:
             feetInView = sample.feetInView
             recognizedPose = poseVote.add(sample.pose)
-            handleHold(motion: sample.motion, cooledDown: cooledDown)
+            let label = recognizedPose?.title
+            handleHold(motion: sample.motion, ready: !onlyRecognizedPoses || recognizedPose != nil, cooledDown: cooledDown) { [self] in
+                await capture(label: label)
+            }
+        case .coach:
+            feetInView = sample.feetInView
+            recognizedPose = poseVote.add(sample.pose)
+            let report = sample.personInView
+                ? FormCoach.assess(sample.joints, frameSize: sample.frameSize, pose: recognizedPose)
+                : nil
+            coachReport = report
+            let ready = report.map { $0.pose != nil && $0.score >= coachThreshold } ?? false
+            if !awaitingReset, let status { speakCoaching(Strings.current.status(status)) }
+            handleHold(motion: sample.motion, ready: ready, cooledDown: cooledDown) { [self] in
+                await capture(label: report?.pose?.title)
+                guard let report, let pose = report.pose else { return }
+                speak(Strings.current.coachScore(report.score))
+                // The model can take a few seconds; don't hold up the next pose for it.
+                Task { coachFeedback = await ShotFeedback.write(pose: pose, report: report, strings: Strings.current) }
+            }
         default:
             break
         }
+    }
+
+    /// Says the current correction, without talking over itself or nagging with the same line.
+    private func speakCoaching(_ line: String) {
+        let since = Date().timeIntervalSince(lastCueSpeech)
+        let due = line == lastSpokenLine ? since > Tuning.cueRepeat : since > Tuning.cueGap
+        guard voiceOn, due else { return }
+        lastSpokenLine = line
+        lastCueSpeech = Date()
+        speak(line)
     }
 
     /// Fires once the sign has held for a few samples, then waits until the hand drops before arming again.
@@ -323,7 +371,8 @@ final class TriggerEngine: ObservableObject {
         }
     }
 
-    private func handleHold(motion: Double?, cooledDown: Bool) {
+    /// Shoots once the athlete is `ready` and has held still for `holdSeconds`, then waits for a new pose.
+    private func handleHold(motion: Double?, ready: Bool, cooledDown: Bool, shoot: @escaping @MainActor () async -> Void) {
         guard let motion else {
             stillSince = nil
             progress = 0
@@ -334,7 +383,7 @@ final class TriggerEngine: ObservableObject {
             progress = 0
             return
         }
-        guard motion < Tuning.stillMotion, !onlyRecognizedPoses || recognizedPose != nil else {
+        guard motion < Tuning.stillMotion, ready else {
             stillSince = nil
             progress = 0
             return
@@ -347,8 +396,7 @@ final class TriggerEngine: ObservableObject {
         stillSince = nil
         awaitingReset = true
         progress = 0
-        let label = recognizedPose?.title
-        run { [self] in await capture(label: label) }
+        run(shoot)
     }
 }
 
