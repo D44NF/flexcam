@@ -29,7 +29,6 @@ final class ReadmeScreenshots: XCTestCase {
         let library = PoseLibraryView(
             selection: .constant([.frontDoubleBiceps, .vacuum, .arnoldThreeQuarterBack, .victoryPose, .zanePose]),
             focused: .arnoldThreeQuarterBack,
-            figureProgress: 1,
             onDone: {}
         )
         .environment(\.strings, Strings.english)

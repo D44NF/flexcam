@@ -1,3 +1,4 @@
+import Metal
 import SceneKit
 import SwiftUI
 
@@ -105,6 +106,38 @@ private struct MannequinScene: NSViewRepresentable {
 
     final class Coordinator {
         var pose: BodybuildingPose?
+    }
+}
+
+/// A still of the pose's figure for lists, where a live 3D view per row would be too heavy.
+struct MannequinThumbnail: View {
+    let pose: BodybuildingPose
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFit()
+            }
+        }
+        .task(id: pose) { image = await MannequinThumbnails.shared.image(for: pose) }
+    }
+}
+
+/// Renders each pose's still once, off the main thread, and keeps it.
+actor MannequinThumbnails {
+    static let shared = MannequinThumbnails()
+    private var cache: [BodybuildingPose: NSImage] = [:]
+    private lazy var renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+
+    func image(for pose: BodybuildingPose) -> NSImage {
+        if let cached = cache[pose] { return cached }
+        let scene = Mannequin.scene(for: pose)
+        renderer.scene = scene
+        renderer.pointOfView = scene.rootNode.childNode(withName: "camera", recursively: false)
+        let image = renderer.snapshot(atTime: 0, with: CGSize(width: 120, height: 184), antialiasingMode: .multisampling4X)
+        cache[pose] = image
+        return image
     }
 }
 

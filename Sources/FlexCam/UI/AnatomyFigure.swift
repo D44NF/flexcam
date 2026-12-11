@@ -152,7 +152,8 @@ struct AnatomyModel {
             } else {
                 base = [0.4, 0.41, 0.43]
             }
-            return SIMD4(base * (Float(shade) / 255), 1)
+            // Half the baked groove depth; at full strength the many small muscles read as marbling.
+            return SIMD4(base * (1 - (1 - Float(shade) / 255) * 0.5), 1)
         }
     }
 
