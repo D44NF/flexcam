@@ -39,10 +39,20 @@ final class FormCoachTests: XCTestCase {
         XCTAssertTrue(report.cues.contains(.fistsHigher))
     }
 
-    func testCutOffFeetAskToStepBack() {
+    func testSeatedAtADeskNeedsNoHipsOrFeet() {
         var joints = frontDoubleBiceps()
-        joints[.leftAnkle] = nil
-        joints[.rightAnkle] = nil
+        for name: VNHumanBodyPoseObservation.JointName in [.leftHip, .rightHip, .leftAnkle, .rightAnkle] {
+            joints[name] = nil
+        }
+        let report = FormCoach.assess(joints, frameSize: frame, pose: .frontDoubleBiceps)
+        XCTAssertEqual(report.cues, [])
+        XCTAssertEqual(report.score, 100)
+    }
+
+    func testArmOutsideTheFrameAsksToMoveBack() {
+        var joints = frontDoubleBiceps()
+        joints[.rightElbow] = nil
+        joints[.rightWrist] = nil
         let report = FormCoach.assess(joints, frameSize: frame, pose: .frontDoubleBiceps)
         XCTAssertEqual(report.cues, [.stepBack])
         XCTAssertEqual(report.score, 85)

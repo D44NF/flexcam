@@ -52,27 +52,20 @@ enum PoseClassifier {
     /// Joints are in pixel space with y pointing up.
     static func classify(_ j: Joints) -> BodybuildingPose? {
         guard let ls = j[.leftShoulder], let rs = j[.rightShoulder],
-              let le = j[.leftElbow], let re = j[.rightElbow] else { return nil }
-        let shoulderMid = CGPoint(x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2)
-        let hipMid: CGPoint
-        if let lh = j[.leftHip], let rh = j[.rightHip] {
-            hipMid = CGPoint(x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2)
-        } else if let root = j[.root] {
-            hipMid = root
-        } else {
-            return nil
-        }
-
-        let torso = max(hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y), 1)
-        let half = max(hypot(ls.x - rs.x, ls.y - rs.y) / 2, 1)
+              let le = j[.leftElbow], let re = j[.rightElbow],
+              let torso = BodyGeometry.torsoLength(j) else { return nil }
+        let shoulderMid = BodyGeometry.midpoint(ls, rs)
+        // Seated at a desk the hips are hidden; an upright torso puts them straight below.
+        let hipMid = BodyGeometry.hipCenter(j) ?? CGPoint(x: shoulderMid.x, y: shoulderMid.y - torso)
+        let half = max(BodyGeometry.distance(ls, rs) / 2, 1)
         // No face joints means the athlete shows their back.
         let facingAway = j[.nose] == nil && j[.leftEye] == nil && j[.rightEye] == nil
         let elbows = [le, re]
         let wrists = [j[.leftWrist], j[.rightWrist]].compactMap { $0 }
         func outward(_ p: CGPoint) -> CGFloat { abs(p.x - shoulderMid.x) }
 
-        // Narrow shoulders: turned sideways. Hands clasped in front of the body is a side chest.
-        if half * 2 < torso * 0.45 {
+        // Turned sideways with hands clasped in front of the body is a side chest.
+        if BodyGeometry.turnedSideways(j, torso: torso) {
             if wrists.count == 2,
                hypot(wrists[0].x - wrists[1].x, wrists[0].y - wrists[1].y) < torso * 0.4,
                wrists.allSatisfy({ $0.y > hipMid.y }) {
@@ -98,21 +91,23 @@ enum PoseClassifier {
             return nil
         }
 
-        guard wrists.count == 2 else { return nil }
-
         // Fists pulled together in front of the stomach.
-        if !facingAway,
+        if !facingAway, wrists.count == 2,
            wrists.allSatisfy({ outward($0) < half * 0.4 && $0.y < shoulderMid.y && $0.y > hipMid.y - torso * 0.3 }),
            elbows.allSatisfy({ outward($0) > half * 0.9 }) {
             return .mostMuscular
         }
 
-        // Hands on the waist with elbows flared wide.
+        // Hands on the waist with elbows flared wide. Seated, the hands are often below the desk
+        // or the frame; then the elbows must flare wider so arms resting on a desk don't count.
         let handsOnWaist = wrists.allSatisfy {
             $0.y < shoulderMid.y - torso * 0.4 && $0.y > hipMid.y - torso * 0.15 && outward($0) < half * 1.3
         }
-        let elbowsFlared = elbows.allSatisfy { outward($0) > half * 1.15 && $0.y < shoulderMid.y && $0.y > hipMid.y }
+        let flare = wrists.isEmpty ? 1.3 : 1.15
+        let elbowsFlared = elbows.allSatisfy { outward($0) > half * flare && $0.y < shoulderMid.y && $0.y > hipMid.y }
         if handsOnWaist && elbowsFlared { return facingAway ? .backLatSpread : .frontLatSpread }
+
+        guard wrists.count == 2 else { return nil }
 
         // Arms hanging along the body.
         let armsDown = wrists.allSatisfy { $0.y < hipMid.y + torso * 0.25 }

@@ -49,7 +49,7 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 - **Instant** — every active camera fires the moment you press the shutter.
 - **Timer** — a 3 to 15 second countdown in big stage numerals, with a tick for the last three seconds.
 - **Routine** — calls out each pose by voice, counts down, and shoots. Photos are named after the pose.
-- **Hand sign** — show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac. Works from full-body distance.
+- **Hand sign** — show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac. Works seated at your desk and from full-body distance.
 - **Flex & hold** — hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose before it's ready again.
 - **AI coach** — scores every pose, speaks corrections, and shoots once the score clears your threshold. See [AI coach](#ai-coach).
 
@@ -59,8 +59,8 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 - **Progress check-in** — front, side and back relaxed, plus front and back double biceps, for consistent progress photos.
 
 ### AI coach
-- **Live form score** — 0 to 100 for the pose you're holding, from how the pose is built: elbow height and symmetry in a double biceps, how wide the lats flare, how close the fists are in a most muscular, whether your whole body is in frame and centered.
-- **Spoken corrections** — "Raise your left elbow", "Flare your lats wider", "Step back so your whole body is in frame" — the most important one first, without talking over itself or nagging.
+- **Live form score** — 0 to 100 for the pose you're holding, from how the pose is built: elbow height and symmetry in a double biceps, how wide the lats flare, how close the fists are in a most muscular, whether your head and arms fit in the frame and you're centered.
+- **Spoken corrections** — "Raise your left elbow", "Flare your lats wider", "Move back so your head and arms are in frame" — the most important one first, without talking over itself or nagging.
 - **Shoots at the right moment** — once the score reaches your threshold (75, 85 or 95) and you hold still, every camera fires, and the coach reads out the score.
 - **Feedback on every photo** — a short note on what was good and the one thing to fix next, written by Apple's on-device language model on Macs with Apple Intelligence (macOS 26 or later). Elsewhere it falls back to the coach's own tips.
 
@@ -71,6 +71,7 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 
 ### Pose recognition
 - Recognizes **front and back double biceps, front and back lat spread, side chest, abdominals and thighs, most muscular**, and **front and back relaxed**.
+- **Seated or standing** — your legs don't have to be in the picture. Sitting at your desk with the hips hidden, FlexCam judges the upper body: head, shoulders and arms.
 - Recognition names photos, feeds the AI coach and, if you want, limits Flex & hold to real poses. A pose only counts once it wins most of the last few frames, and when FlexCam isn't sure, it says nothing rather than guessing.
 
 ### Photos
@@ -92,9 +93,9 @@ There's no prebuilt download yet. FlexCam builds from source in about a minute w
 
 macOS has no multi-camera capture session, so FlexCam runs one `AVCaptureSession` per camera, each on its own queue. Pressing the shutter asks every session's `AVCapturePhotoOutput` for a full-quality still at the same time; a camera that doesn't answer within a few seconds falls back to its latest video frame, so one slow webcam never holds up the rest. The iPhone arrives through Continuity Camera as just another capture device.
 
-Detection runs on the detection camera's video frames, about ten times a second. The Vision framework finds body joints first (`VNDetectHumanBodyPoseRequest`), then looks for hands in a square around each wrist (`VNDetectHumanHandPoseRequest` with a region of interest), so even small hands at full-body distance get enough pixels. A peace sign is two extended fingers with the other two folded; a raised hand is a wrist well above the head with the elbow above the shoulder. "Holding still" compares the skeleton with where it was half a second earlier, in torso lengths per second, using the second-largest joint movement — a pose change often moves just one arm, and one glitchy joint shouldn't count. Pose recognition is a small set of geometric rules on the 2D skeleton — elbow height, forearm direction, where the wrists are relative to the shoulders and hips, whether the face is visible — and a pose has to win a majority of recent frames before it counts.
+Detection runs on the detection camera's video frames, about ten times a second. The Vision framework finds body joints first (`VNDetectHumanBodyPoseRequest`), then looks for hands in a square just past each wrist along the forearm (`VNDetectHumanHandPoseRequest` with a region of interest), so even small hands at full-body distance get enough pixels. A peace sign is two extended fingers with the other two folded; a raised hand is a wrist well above the head with the elbow above the shoulder, or, when the fist leaves the top of the frame, an elbow above the face. Distances are measured in torso lengths, shoulders to hips. When you sit at a desk and the hips are hidden, shoulder width and upper arm length stand in for them, and because a 2D projection only ever shortens a length, the longest of these estimates wins. "Holding still" compares the skeleton with where it was half a second earlier, in torso lengths per second, using the second-largest joint movement — a pose change often moves just one arm, and one glitchy joint shouldn't count. Pose recognition is a small set of geometric rules on the 2D skeleton — elbow height, forearm direction, where the wrists are relative to the shoulders and hips, whether the face is visible — and a pose has to win a majority of recent frames before it counts.
 
-The AI coach scores the recognized pose with the same geometry, measured in torso lengths so it doesn't matter how far you stand from the camera. After a shot, it hands the pose, score and open corrections to Apple's on-device `SystemLanguageModel` (FoundationModels) with instructions in the app's language. FoundationModels is weak-linked, so FlexCam still runs on macOS 14 and 15 and uses its own tips there.
+The AI coach scores the recognized pose with the same geometry, measured in torso lengths so it doesn't matter how far you are from the camera. After a shot, it hands the pose, score and open corrections to Apple's on-device `SystemLanguageModel` (FoundationModels) with instructions in the app's language. FoundationModels is weak-linked, so FlexCam still runs on macOS 14 and 15 and uses its own tips there.
 
 Everything else is native SwiftUI, with no third-party dependencies.
 
