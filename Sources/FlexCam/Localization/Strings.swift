@@ -77,6 +77,21 @@ struct Strings: Sendable {
     let showSkeleton: String
     let recognitionNote: String
 
+    // Pose library
+    let poseLibrary: String
+    let poseGroup: @Sendable (PoseGroup) -> String
+    let muscle: @Sendable (Muscle) -> String
+    let poseGuide: @Sendable (BodybuildingPose) -> PoseGuide
+    let musclesHeading: String
+    let howToHeading: String
+    let tipHeading: String
+    let yourSelection: @Sendable (Int) -> String
+    let addPose: String
+    let removePose: String
+    let choosePoses: String
+    let pickAPose: String
+    let dragToReorder: String
+
     // Moments
     let photo: String
     let cameraCount: @Sendable (Int) -> String
@@ -214,6 +229,7 @@ extension Strings {
             case .bodybuilding: "Bodybuilding mandatories"
             case .classicPhysique: "Classic Physique"
             case .checkIn: "Progress check-in"
+            case .custom: "Your own poses"
             }
         },
         timePerPose: "Time per pose",
@@ -222,6 +238,20 @@ extension Strings {
         onlyRecognizedPoses: "Only recognized poses",
         showSkeleton: "Show tracked skeleton",
         recognitionNote: "Recognizes double biceps, lat spreads, side chest, abs and thighs, most muscular and relaxed poses, front and back. Photos of a recognized pose are named after it.",
+
+        poseLibrary: "Pose Library",
+        poseGroup: { englishGroup($0) },
+        muscle: { englishMuscle($0) },
+        poseGuide: { englishGuide($0) },
+        musclesHeading: "Muscles",
+        howToHeading: "How to hit it",
+        tipHeading: "Coach's tip",
+        yourSelection: { "Your selection (\($0))" },
+        addPose: "Add",
+        removePose: "Remove",
+        choosePoses: "Choose Poses…",
+        pickAPose: "Pick at least one pose.",
+        dragToReorder: "Drag to change the order.",
 
         photo: "Photo",
         cameraCount: { $0 == 1 ? "1 camera" : "\($0) cameras" },
@@ -236,10 +266,10 @@ extension Strings {
 
         voiceLanguage: "en-US",
         callout: { pose in
-            switch pose {
-            case .sideRelaxed: "Quarter turn. \(pose.title)"
-            case .backRelaxed, .backDoubleBiceps, .backLatSpread: "Turn around. \(pose.title)"
-            default: pose.title
+            switch pose.facing {
+            case .side: "Quarter turn. \(pose.title)"
+            case .back, .threeQuarterBack: "Turn around. \(pose.title)"
+            case .front, .threeQuarterFront: pose.title
             }
         },
         routineDone: "Routine done. Great work",
@@ -372,6 +402,7 @@ extension Strings {
             case .bodybuilding: "Bodybuilding-Pflichtposen"
             case .classicPhysique: "Classic Physique"
             case .checkIn: "Fortschritts-Check-in"
+            case .custom: "Eigene Posen"
             }
         },
         timePerPose: "Zeit pro Pose",
@@ -380,6 +411,20 @@ extension Strings {
         onlyRecognizedPoses: "Nur erkannte Posen",
         showSkeleton: "Erkanntes Skelett zeigen",
         recognitionNote: "Erkennt Double Biceps, Lat Spreads, Side Chest, Abs and Thighs, Most Muscular und lockere Posen, von vorn und von hinten. Fotos einer erkannten Pose werden nach ihr benannt.",
+
+        poseLibrary: "Posen-Bibliothek",
+        poseGroup: { germanGroup($0) },
+        muscle: { germanMuscle($0) },
+        poseGuide: { germanGuide($0) },
+        musclesHeading: "Muskeln",
+        howToHeading: "So geht's",
+        tipHeading: "Tipp vom Coach",
+        yourSelection: { "Deine Auswahl (\($0))" },
+        addPose: "Hinzufügen",
+        removePose: "Entfernen",
+        choosePoses: "Posen auswählen…",
+        pickAPose: "Wähl mindestens eine Pose aus.",
+        dragToReorder: "Zum Umsortieren ziehen.",
 
         photo: "Foto",
         cameraCount: { $0 == 1 ? "1 Kamera" : "\($0) Kameras" },
@@ -394,10 +439,10 @@ extension Strings {
 
         voiceLanguage: "de-DE",
         callout: { pose in
-            switch pose {
-            case .sideRelaxed: "Vierteldrehung. \(pose.title)"
-            case .backRelaxed, .backDoubleBiceps, .backLatSpread: "Umdrehen. \(pose.title)"
-            default: pose.title
+            switch pose.facing {
+            case .side: "Vierteldrehung. \(pose.title)"
+            case .back, .threeQuarterBack: "Umdrehen. \(pose.title)"
+            case .front, .threeQuarterFront: pose.title
             }
         },
         routineDone: "Routine fertig. Starke Leistung",
