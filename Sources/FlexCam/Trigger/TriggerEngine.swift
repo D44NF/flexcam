@@ -50,6 +50,12 @@ final class TriggerEngine: ObservableObject {
     @Published var holdSeconds: Double { didSet { defaults.set(holdSeconds, forKey: "holdSeconds") } }
     @Published var onlyRecognizedPoses: Bool { didSet { defaults.set(onlyRecognizedPoses, forKey: "onlyRecognizedPoses") } }
     @Published var voiceOn: Bool { didSet { defaults.set(voiceOn, forKey: "voiceOn") } }
+    @Published var showSkeleton: Bool {
+        didSet {
+            defaults.set(showSkeleton, forKey: "showSkeleton")
+            if !showSkeleton { skeleton.clear() }
+        }
+    }
     @Published var soundsOn: Bool { didSet { defaults.set(soundsOn, forKey: "soundsOn") } }
 
     @Published private(set) var countdown: Int?
@@ -68,6 +74,7 @@ final class TriggerEngine: ObservableObject {
 
     let cameras: CameraManager
     let library: PhotoLibrary
+    let skeleton = LiveSkeleton()
 
     private let analyzer = FrameAnalyzer()
     private let speech = AVSpeechSynthesizer()
@@ -102,6 +109,7 @@ final class TriggerEngine: ObservableObject {
         holdSeconds = defaults.object(forKey: "holdSeconds") as? Double ?? 1.0
         onlyRecognizedPoses = defaults.object(forKey: "onlyRecognizedPoses") as? Bool ?? false
         voiceOn = defaults.object(forKey: "voiceOn") as? Bool ?? true
+        showSkeleton = defaults.object(forKey: "showSkeleton") as? Bool ?? true
         soundsOn = defaults.object(forKey: "soundsOn") as? Bool ?? true
 
         analyzer.onSample = { [weak self] sample in self?.handle(sample) }
@@ -191,6 +199,7 @@ final class TriggerEngine: ObservableObject {
 
     private func stopWatching() {
         analyzer.kind = nil
+        skeleton.clear()
         isWatching = false
         awaitingReset = false
         resetDetection()
@@ -275,7 +284,10 @@ final class TriggerEngine: ObservableObject {
     // MARK: Detection
 
     private func handle(_ sample: DetectionSample) {
-        guard isWatching, !isBusy, !isCapturing else { return }
+        guard isWatching else { return }
+        // The skeleton keeps tracking during countdowns, so it's clear what the camera sees.
+        if showSkeleton { skeleton.update(joints: sample.joints, frameSize: sample.frameSize) }
+        guard !isBusy, !isCapturing else { return }
         personInView = sample.personInView
         let cooledDown = Date().timeIntervalSince(lastCapture) > Tuning.cooldown
 

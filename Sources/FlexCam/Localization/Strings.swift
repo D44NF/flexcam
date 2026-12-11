@@ -74,6 +74,7 @@ struct Strings: Sendable {
     let callOutPoses: String
     let holdFor: String
     let onlyRecognizedPoses: String
+    let showSkeleton: String
     let recognitionNote: String
 
     // Moments
@@ -202,6 +203,7 @@ extension Strings {
         callOutPoses: "Call out poses",
         holdFor: "Hold for",
         onlyRecognizedPoses: "Only recognized poses",
+        showSkeleton: "Show tracked skeleton",
         recognitionNote: "Recognizes double biceps, lat spreads, side chest, abs and thighs, most muscular and relaxed poses, front and back. Photos of a recognized pose are named after it.",
 
         photo: "Photo",
@@ -337,6 +339,7 @@ extension Strings {
         callOutPoses: "Posen ansagen",
         holdFor: "Halten für",
         onlyRecognizedPoses: "Nur erkannte Posen",
+        showSkeleton: "Erkanntes Skelett zeigen",
         recognitionNote: "Erkennt Double Biceps, Lat Spreads, Side Chest, Abs and Thighs, Most Muscular und lockere Posen, von vorn und von hinten. Fotos einer erkannten Pose werden nach ihr benannt.",
 
         photo: "Foto",
