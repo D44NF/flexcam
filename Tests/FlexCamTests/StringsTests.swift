@@ -10,8 +10,8 @@ final class StringsTests: XCTestCase {
     }
 
     func testPeaceSignWithoutCountdownSaysItShootsRightAway() {
-        XCTAssertEqual(Strings.english.status(.showPeaceSign(countdown: 0)), "Show a peace sign to take a photo")
-        XCTAssertEqual(Strings.german.status(.showPeaceSign(countdown: 5)), "Zeig ein Peace-Zeichen für einen 5-Sekunden-Countdown")
+        XCTAssertEqual(Strings.english.status(.showPeaceSign(countdown: 0)), "Show a peace sign or raise a hand to take a photo")
+        XCTAssertEqual(Strings.german.status(.showPeaceSign(countdown: 5)), "Zeig ein Peace-Zeichen oder heb eine Hand für einen 5-Sekunden-Countdown")
     }
 
     func testPluralsAndCallouts() {
@@ -19,6 +19,20 @@ final class StringsTests: XCTestCase {
         XCTAssertEqual(Strings.german.camerasLive(3), "3 Kameras aktiv")
         XCTAssertEqual(Strings.english.callout(.backLatSpread), "Turn around. Back lat spread")
         XCTAssertEqual(Strings.german.callout(.sideRelaxed), "Vierteldrehung. Side relaxed")
+    }
+
+    func testCoachFeedbackWithoutTheModel() {
+        XCTAssertEqual(Strings.english.coachFallback(80, .raiseLeftElbow), "Score 80. Next time: raise your left elbow.")
+        XCTAssertEqual(Strings.german.coachFallback(96, nil), "Wertung 96. Saubere Pose, genau so halten.")
+    }
+
+    func testCoachPromptCarriesPoseScoreAndCorrections() {
+        let prompt = Strings.german.coachPrompt(.frontLatSpread, 72, [.flareLats, .stepBack])
+        XCTAssertTrue(prompt.contains("Front lat spread"))
+        XCTAssertTrue(prompt.contains("72 von 100"))
+        XCTAssertTrue(prompt.contains("Lats breiter machen"))
+        XCTAssertTrue(Strings.german.coachInstructions.contains("auf Deutsch"))
+        XCTAssertTrue(Strings.english.coachInstructions.contains("in English"))
     }
 
     func testExplicitLanguagesIgnoreTheSystemLanguage() {

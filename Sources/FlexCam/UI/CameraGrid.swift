@@ -12,7 +12,8 @@ struct CameraGrid: View {
                 feed: feed,
                 isDetectionSource: feed.id == detectionID,
                 watching: engine.isWatching,
-                mirrored: cameras.mirrorPreview
+                mirrored: cameras.mirrorPreview,
+                skeleton: feed.id == detectionID && engine.showSkeleton ? engine.skeleton : nil
             )
         }
     }
@@ -69,6 +70,7 @@ struct CameraTile: View {
     let isDetectionSource: Bool
     let watching: Bool
     let mirrored: Bool
+    let skeleton: LiveSkeleton?
 
     var body: some View {
         CameraTileFrame(
@@ -78,6 +80,9 @@ struct CameraTile: View {
             lit: isDetectionSource && watching
         ) {
             CameraPreview(feed: feed, mirrored: mirrored)
+            if let skeleton {
+                SkeletonOverlay(skeleton: skeleton, mirrored: mirrored)
+            }
             if let failure = feed.failure {
                 Label(failure, systemImage: "exclamationmark.triangle")
                     .font(.callout)

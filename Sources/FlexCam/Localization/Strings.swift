@@ -74,6 +74,7 @@ struct Strings: Sendable {
     let callOutPoses: String
     let holdFor: String
     let onlyRecognizedPoses: String
+    let showSkeleton: String
     let recognitionNote: String
 
     // Moments
@@ -93,6 +94,19 @@ struct Strings: Sendable {
     let voiceLanguage: String
     let callout: @Sendable (BodybuildingPose) -> String
     let routineDone: String
+
+    // AI coach
+    let cue: @Sendable (FormCue) -> String
+    let coachScore: @Sendable (Int) -> String
+    let coachNoPose: String
+    let coachLastShot: String
+    let coachSourceAI: String
+    let coachSourceRules: String
+    let coachThreshold: String
+    let speakCorrections: String
+    let coachInstructions: String
+    let coachPrompt: @Sendable (BodybuildingPose, Int, [FormCue]) -> String
+    let coachFallback: @Sendable (Int, FormCue?) -> String
 
     // Settings
     let general: String
@@ -129,6 +143,7 @@ extension Strings {
             case .routine: "Routine"
             case .handSign: "Hand sign"
             case .flexHold: "Flex & hold"
+            case .coach: "AI coach"
             }
         },
         modeSummary: { mode in
@@ -136,8 +151,9 @@ extension Strings {
             case .instant: "Every active camera fires the moment you press the shutter."
             case .timer: "A countdown gives you time to walk back and hit your pose."
             case .routine: "Calls out each pose like a judge, counts down, and shoots every camera. Photos are named after the pose."
-            case .handSign: "Show a peace sign to the detection camera to start the countdown, so you never have to walk back to the Mac."
+            case .handSign: "Show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac."
             case .flexHold: "Hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose."
+            case .coach: "Recognizes your pose, scores your form and tells you what to fix. Shoots when the score is high and you hold still, then writes feedback on the photo, on your Mac with Apple Intelligence where available."
             }
         },
         shutter: { action in
@@ -157,14 +173,16 @@ extension Strings {
             case .lowerHand: "Lower your hand for the next shot"
             case let .showPeaceSign(countdown):
                 countdown > 0
-                    ? "Show a peace sign to start a \(countdown)-second countdown"
-                    : "Show a peace sign to take a photo"
+                    ? "Show a peace sign or raise a hand to start a \(countdown)-second countdown"
+                    : "Show a peace sign or raise a hand to take a photo"
             case .moveToNextPose: "Got it. Move into your next pose"
             case .stepIntoFrame: "Step into the frame"
             case let .holdPose(pose): "\(pose.title). Hold it"
             case .stepBack: "Step back so your whole body is in frame"
             case let .hitPose(onlyRecognized):
                 onlyRecognized ? "Hit a mandatory pose and hold it" : "Hit a pose and hold it"
+            case let .coachCue(cue): englishCue(cue)
+            case let .coachReady(pose): "\(pose.title). Perfect, hold it"
             }
         },
 
@@ -202,6 +220,7 @@ extension Strings {
         callOutPoses: "Call out poses",
         holdFor: "Hold for",
         onlyRecognizedPoses: "Only recognized poses",
+        showSkeleton: "Show tracked skeleton",
         recognitionNote: "Recognizes double biceps, lat spreads, side chest, abs and thighs, most muscular and relaxed poses, front and back. Photos of a recognized pose are named after it.",
 
         photo: "Photo",
@@ -224,6 +243,24 @@ extension Strings {
             }
         },
         routineDone: "Routine done. Great work",
+
+        cue: englishCue,
+        coachScore: { "Score \($0)" },
+        coachNoPose: "No pose yet",
+        coachLastShot: "Last shot",
+        coachSourceAI: "Apple Intelligence",
+        coachSourceRules: "Coach tips",
+        coachThreshold: "Shoot at score",
+        speakCorrections: "Speak corrections",
+        coachInstructions: "You are an experienced bodybuilding posing coach. Reply in English with at most two short sentences: first what was good, then the single most useful correction. Be specific and encouraging. No emojis, no lists.",
+        coachPrompt: { pose, score, cues in
+            let corrections = cues.isEmpty ? "none" : cues.map { englishCue($0).lowercased() }.joined(separator: "; ")
+            return "Pose: \(pose.title). Form score: \(score) of 100. Open corrections: \(corrections). Write feedback for this photo."
+        },
+        coachFallback: { score, cue in
+            cue.map { "Score \(score). Next time: \(englishCue($0).lowercased())." }
+                ?? "Score \(score). Clean pose, keep it exactly like this."
+        },
 
         general: "General",
         language: "Language",
@@ -264,6 +301,7 @@ extension Strings {
             case .routine: "Routine"
             case .handSign: "Handzeichen"
             case .flexHold: "Flexen & halten"
+            case .coach: "KI-Coach"
             }
         },
         modeSummary: { mode in
@@ -271,8 +309,9 @@ extension Strings {
             case .instant: "Alle aktiven Kameras lösen aus, sobald du den Auslöser drückst."
             case .timer: "Ein Countdown gibt dir Zeit, zurückzugehen und deine Pose einzunehmen."
             case .routine: "Sagt jede Pose wie ein Kampfrichter an, zählt runter und löst alle Kameras aus. Die Fotos werden nach der Pose benannt."
-            case .handSign: "Zeig der Erkennungskamera ein Peace-Zeichen, um den Countdown zu starten. So musst du nie zum Mac zurück."
+            case .handSign: "Zeig ein Peace-Zeichen oder heb eine Hand über den Kopf, um den Countdown zu starten. So musst du nie zum Mac zurück."
             case .flexHold: "Geh in eine Pose und halte sie still. FlexCam löst aus und wartet, bis du in die nächste Pose wechselst."
+            case .coach: "Erkennt deine Pose, bewertet die Ausführung und sagt dir, was du korrigieren sollst. Löst aus, wenn die Wertung hoch ist und du stillhältst, und schreibt danach Feedback zum Foto, auf dem Mac mit Apple Intelligence, wo verfügbar."
             }
         },
         shutter: { action in
@@ -292,14 +331,16 @@ extension Strings {
             case .lowerHand: "Nimm die Hand runter für das nächste Foto"
             case let .showPeaceSign(countdown):
                 countdown > 0
-                    ? "Zeig ein Peace-Zeichen für einen \(countdown)-Sekunden-Countdown"
-                    : "Zeig ein Peace-Zeichen, um ein Foto aufzunehmen"
+                    ? "Zeig ein Peace-Zeichen oder heb eine Hand für einen \(countdown)-Sekunden-Countdown"
+                    : "Zeig ein Peace-Zeichen oder heb eine Hand, um ein Foto aufzunehmen"
             case .moveToNextPose: "Hab's. Geh in deine nächste Pose"
             case .stepIntoFrame: "Stell dich ins Bild"
             case let .holdPose(pose): "\(pose.title). Halten"
             case .stepBack: "Geh einen Schritt zurück, damit du ganz im Bild bist"
             case let .hitPose(onlyRecognized):
                 onlyRecognized ? "Geh in eine Pflichtpose und halte sie" : "Geh in eine Pose und halte sie"
+            case let .coachCue(cue): germanCue(cue)
+            case let .coachReady(pose): "\(pose.title). Perfekt, halten"
             }
         },
 
@@ -337,6 +378,7 @@ extension Strings {
         callOutPoses: "Posen ansagen",
         holdFor: "Halten für",
         onlyRecognizedPoses: "Nur erkannte Posen",
+        showSkeleton: "Erkanntes Skelett zeigen",
         recognitionNote: "Erkennt Double Biceps, Lat Spreads, Side Chest, Abs and Thighs, Most Muscular und lockere Posen, von vorn und von hinten. Fotos einer erkannten Pose werden nach ihr benannt.",
 
         photo: "Foto",
@@ -360,6 +402,24 @@ extension Strings {
         },
         routineDone: "Routine fertig. Starke Leistung",
 
+        cue: germanCue,
+        coachScore: { "Wertung \($0)" },
+        coachNoPose: "Noch keine Pose",
+        coachLastShot: "Letztes Foto",
+        coachSourceAI: "Apple Intelligence",
+        coachSourceRules: "Coach-Tipps",
+        coachThreshold: "Auslösen ab Wertung",
+        speakCorrections: "Korrekturen ansagen",
+        coachInstructions: "Du bist ein erfahrener Posing-Coach im Bodybuilding. Antworte auf Deutsch in höchstens zwei kurzen Sätzen: zuerst, was gut war, dann die eine wichtigste Korrektur. Sei konkret und motivierend. Keine Emojis, keine Listen. Posen-Namen bleiben Englisch.",
+        coachPrompt: { pose, score, cues in
+            let corrections = cues.isEmpty ? "keine" : cues.map(germanCue).joined(separator: "; ")
+            return "Pose: \(pose.title). Wertung der Ausführung: \(score) von 100. Offene Korrekturen: \(corrections). Schreib Feedback zu diesem Foto."
+        },
+        coachFallback: { score, cue in
+            cue.map { "Wertung \(score). Beim nächsten Mal: \(germanCue($0))." }
+                ?? "Wertung \(score). Saubere Pose, genau so halten."
+        },
+
         general: "Allgemein",
         language: "Sprache",
         languageName: { language in
@@ -374,6 +434,36 @@ extension Strings {
 
     /// For code outside the view tree (errors, speech). Views use the `strings` environment value.
     static var current: Strings { AppLanguage.stored.strings }
+
+    private static func englishCue(_ cue: FormCue) -> String {
+        switch cue {
+        case .stepBack: "Step back so your whole body is in frame"
+        case .moveToCenter: "Move to the center of the frame"
+        case .hitPose: "Hit a pose"
+        case .raiseElbows: "Raise both elbows to shoulder height"
+        case .raiseLeftElbow: "Raise your left elbow"
+        case .raiseRightElbow: "Raise your right elbow"
+        case .fistsHigher: "Bring your fists up to peak the biceps"
+        case .flareLats: "Flare your lats wider"
+        case .fistsTogether: "Pull your fists together"
+        case .handsBehindHead: "Put your hands behind your head"
+        }
+    }
+
+    private static func germanCue(_ cue: FormCue) -> String {
+        switch cue {
+        case .stepBack: "Geh zurück, damit du ganz im Bild bist"
+        case .moveToCenter: "Stell dich in die Bildmitte"
+        case .hitPose: "Geh in eine Pose"
+        case .raiseElbows: "Heb beide Ellbogen auf Schulterhöhe"
+        case .raiseLeftElbow: "Heb deinen linken Ellbogen"
+        case .raiseRightElbow: "Heb deinen rechten Ellbogen"
+        case .fistsHigher: "Fäuste höher, Bizeps spitz machen"
+        case .flareLats: "Lats breiter machen"
+        case .fistsTogether: "Fäuste zusammenziehen"
+        case .handsBehindHead: "Hände hinter den Kopf"
+        }
+    }
 }
 
 private struct StringsKey: EnvironmentKey {
