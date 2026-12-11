@@ -10,8 +10,8 @@ final class StringsTests: XCTestCase {
     }
 
     func testPeaceSignWithoutCountdownSaysItShootsRightAway() {
-        XCTAssertEqual(Strings.english.status(.showPeaceSign(countdown: 0)), "Show a peace sign to take a photo")
-        XCTAssertEqual(Strings.german.status(.showPeaceSign(countdown: 5)), "Zeig ein Peace-Zeichen für einen 5-Sekunden-Countdown")
+        XCTAssertEqual(Strings.english.status(.showPeaceSign(countdown: 0)), "Show a peace sign or raise a hand to take a photo")
+        XCTAssertEqual(Strings.german.status(.showPeaceSign(countdown: 5)), "Zeig ein Peace-Zeichen oder heb eine Hand für einen 5-Sekunden-Countdown")
     }
 
     func testPluralsAndCallouts() {

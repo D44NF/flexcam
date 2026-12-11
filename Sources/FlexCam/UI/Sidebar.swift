@@ -190,11 +190,13 @@ struct ModeSettings: View {
             Picker(s.countdown, selection: $engine.signCountdown) {
                 ForEach([0, 3, 5, 10], id: \.self) { Text($0 == 0 ? s.noCountdown : "\($0) s").tag($0) }
             }
+            Toggle(s.showSkeleton, isOn: $engine.showSkeleton)
         case .flexHold:
             Picker(s.holdFor, selection: $engine.holdSeconds) {
                 ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { Text("\($0.formatted()) s").tag($0) }
             }
             Toggle(s.onlyRecognizedPoses, isOn: $engine.onlyRecognizedPoses)
+            Toggle(s.showSkeleton, isOn: $engine.showSkeleton)
             Text(s.recognitionNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)

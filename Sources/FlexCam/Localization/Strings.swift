@@ -74,6 +74,7 @@ struct Strings: Sendable {
     let callOutPoses: String
     let holdFor: String
     let onlyRecognizedPoses: String
+    let showSkeleton: String
     let recognitionNote: String
 
     // Moments
@@ -136,7 +137,7 @@ extension Strings {
             case .instant: "Every active camera fires the moment you press the shutter."
             case .timer: "A countdown gives you time to walk back and hit your pose."
             case .routine: "Calls out each pose like a judge, counts down, and shoots every camera. Photos are named after the pose."
-            case .handSign: "Show a peace sign to the detection camera to start the countdown, so you never have to walk back to the Mac."
+            case .handSign: "Show a peace sign or raise a hand above your head to start the countdown, so you never have to walk back to the Mac."
             case .flexHold: "Hit a pose and hold it still. FlexCam shoots, then waits until you move into the next pose."
             }
         },
@@ -157,8 +158,8 @@ extension Strings {
             case .lowerHand: "Lower your hand for the next shot"
             case let .showPeaceSign(countdown):
                 countdown > 0
-                    ? "Show a peace sign to start a \(countdown)-second countdown"
-                    : "Show a peace sign to take a photo"
+                    ? "Show a peace sign or raise a hand to start a \(countdown)-second countdown"
+                    : "Show a peace sign or raise a hand to take a photo"
             case .moveToNextPose: "Got it. Move into your next pose"
             case .stepIntoFrame: "Step into the frame"
             case let .holdPose(pose): "\(pose.title). Hold it"
@@ -202,6 +203,7 @@ extension Strings {
         callOutPoses: "Call out poses",
         holdFor: "Hold for",
         onlyRecognizedPoses: "Only recognized poses",
+        showSkeleton: "Show tracked skeleton",
         recognitionNote: "Recognizes double biceps, lat spreads, side chest, abs and thighs, most muscular and relaxed poses, front and back. Photos of a recognized pose are named after it.",
 
         photo: "Photo",
@@ -271,7 +273,7 @@ extension Strings {
             case .instant: "Alle aktiven Kameras lösen aus, sobald du den Auslöser drückst."
             case .timer: "Ein Countdown gibt dir Zeit, zurückzugehen und deine Pose einzunehmen."
             case .routine: "Sagt jede Pose wie ein Kampfrichter an, zählt runter und löst alle Kameras aus. Die Fotos werden nach der Pose benannt."
-            case .handSign: "Zeig der Erkennungskamera ein Peace-Zeichen, um den Countdown zu starten. So musst du nie zum Mac zurück."
+            case .handSign: "Zeig ein Peace-Zeichen oder heb eine Hand über den Kopf, um den Countdown zu starten. So musst du nie zum Mac zurück."
             case .flexHold: "Geh in eine Pose und halte sie still. FlexCam löst aus und wartet, bis du in die nächste Pose wechselst."
             }
         },
@@ -292,8 +294,8 @@ extension Strings {
             case .lowerHand: "Nimm die Hand runter für das nächste Foto"
             case let .showPeaceSign(countdown):
                 countdown > 0
-                    ? "Zeig ein Peace-Zeichen für einen \(countdown)-Sekunden-Countdown"
-                    : "Zeig ein Peace-Zeichen, um ein Foto aufzunehmen"
+                    ? "Zeig ein Peace-Zeichen oder heb eine Hand für einen \(countdown)-Sekunden-Countdown"
+                    : "Zeig ein Peace-Zeichen oder heb eine Hand, um ein Foto aufzunehmen"
             case .moveToNextPose: "Hab's. Geh in deine nächste Pose"
             case .stepIntoFrame: "Stell dich ins Bild"
             case let .holdPose(pose): "\(pose.title). Halten"
@@ -337,6 +339,7 @@ extension Strings {
         callOutPoses: "Posen ansagen",
         holdFor: "Halten für",
         onlyRecognizedPoses: "Nur erkannte Posen",
+        showSkeleton: "Erkanntes Skelett zeigen",
         recognitionNote: "Erkennt Double Biceps, Lat Spreads, Side Chest, Abs and Thighs, Most Muscular und lockere Posen, von vorn und von hinten. Fotos einer erkannten Pose werden nach ihr benannt.",
 
         photo: "Foto",
