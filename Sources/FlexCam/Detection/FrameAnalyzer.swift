@@ -7,7 +7,7 @@ enum DetectionKind: Equatable {
 
 struct DetectionSample {
     var personInView = false
-    var feetInView = false
+    var upperBodyInFrame = false
     var peaceSign = false
     var handRaised = false
     /// Torso lengths per second over the last half second; nil until enough history exists.
@@ -82,7 +82,7 @@ final class FrameAnalyzer: @unchecked Sendable {
         }
         sample.joints = joints
         sample.personInView = true
-        sample.feetInView = joints[.leftAnkle] != nil || joints[.rightAnkle] != nil
+        sample.upperBodyInFrame = BodyGeometry.upperBodyInFrame(joints, frameSize: size)
         sample.handRaised = BodyGeometry.handRaised(joints)
         sample.pose = PoseClassifier.classify(joints)
 
