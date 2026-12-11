@@ -364,8 +364,9 @@ final class TriggerEngine: ObservableObject {
 
     private func handle(_ sample: DetectionSample) {
         guard isWatching else { return }
-        // The skeleton keeps tracking during countdowns, so it's clear what the camera sees.
-        if showSkeleton { skeleton.update(joints: sample.joints, frameSize: sample.frameSize) }
+        // Keeps tracking during countdowns, so it's clear what the camera sees. The coach's ghost
+        // follows it too, so it updates even with the skeleton hidden.
+        skeleton.update(joints: sample.joints, frameSize: sample.frameSize)
         guard !isBusy, !isCapturing else { return }
         personInView = sample.personInView
         let cooledDown = Date().timeIntervalSince(lastCapture) > Tuning.cooldown

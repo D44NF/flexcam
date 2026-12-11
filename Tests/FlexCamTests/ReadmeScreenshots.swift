@@ -138,6 +138,10 @@ final class ReadmeScreenshots: XCTestCase {
                             lit: scenario.mode.isAutomatic && camera.id == "mac"
                         ) {
                             PlaceholderFrame(figure: camera.figure, portrait: camera.portrait)
+                            if scenario == .coach && camera.id == "mac" {
+                                GhostOverlay(skeleton: self.ghostAnchor(), pose: .frontDoubleBiceps,
+                                             figureMirrored: false, previewMirrored: true, progress: 1)
+                            }
                         }
                     }
                     if scenario == .coach {
@@ -167,6 +171,17 @@ final class ReadmeScreenshots: XCTestCase {
         .environment(\.strings, s)
         .environment(\.colorScheme, .dark)
         .frame(width: windowSize.width, height: windowSize.height)
+    }
+
+    /// Puts the coach's ghost over the placeholder figure, as if the camera tracked it.
+    private func ghostAnchor() -> LiveSkeleton {
+        let skeleton = LiveSkeleton()
+        let size = CGSize(width: 1600, height: 900)
+        skeleton.update(joints: [
+            .leftShoulder: CGPoint(x: 870, y: 522), .rightShoulder: CGPoint(x: 730, y: 522),
+            .leftHip: CGPoint(x: 840, y: 351), .rightHip: CGPoint(x: 760, y: 351),
+        ], frameSize: size)
+        return skeleton
     }
 
     private func fixtureMoments() -> [Moment] {
