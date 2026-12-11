@@ -10,3 +10,6 @@ DerivedData/
 ## build.sh output (signed with a local identity, never committed)
 /build/
 /dist/
+
+## Local notes and agent instructions, never published
+/.local/
