@@ -7,7 +7,7 @@ enum DetectionKind: Equatable {
 
 struct DetectionSample {
     var personInView = false
-    var feetInView = false
+    var upperBodyInFrame = false
     var peaceSign = false
     var handRaised = false
     /// Torso lengths per second over the last half second; nil until enough history exists.
@@ -82,7 +82,7 @@ final class FrameAnalyzer: @unchecked Sendable {
         }
         sample.joints = joints
         sample.personInView = true
-        sample.feetInView = joints[.leftAnkle] != nil || joints[.rightAnkle] != nil
+        sample.upperBodyInFrame = BodyGeometry.upperBodyInFrame(joints, frameSize: size)
         sample.handRaised = BodyGeometry.handRaised(joints)
         sample.pose = PoseClassifier.classify(joints)
 
@@ -100,11 +100,19 @@ final class FrameAnalyzer: @unchecked Sendable {
     /// Looks for hands around each wrist the body pass found, so small hands at full-body
     /// distance get enough pixels. Falls back to the whole frame when no wrist is visible.
     private func analyzeHands(_ handler: VNImageRequestHandler, size: CGSize, into sample: inout DetectionSample) {
-        let torso = BodyGeometry.torsoLength(sample.joints) ?? size.height * 0.25
+        let j = sample.joints
+        let torso = BodyGeometry.torsoLength(j) ?? size.height * 0.25
         let side = max(torso * 0.9, size.height * 0.12)
-        let regions = [sample.joints[.leftWrist], sample.joints[.rightWrist]].compactMap { wrist -> CGRect? in
-            guard let wrist else { return nil }
-            let square = CGRect(x: wrist.x - side / 2, y: wrist.y - side / 2, width: side, height: side)
+        let arms = [(j[.leftWrist], j[.leftElbow]), (j[.rightWrist], j[.rightElbow])]
+        let regions = arms.compactMap { wrist, elbow -> CGRect? in
+            guard var center = wrist else { return nil }
+            // The hand continues past the wrist along the forearm, so center the square on it.
+            if let elbow {
+                let forearm = max(BodyGeometry.distance(center, elbow), 1)
+                center.x += (center.x - elbow.x) / forearm * torso * 0.18
+                center.y += (center.y - elbow.y) / forearm * torso * 0.18
+            }
+            let square = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
                 .intersection(CGRect(origin: .zero, size: size))
             guard !square.isNull, square.width > 8, square.height > 8 else { return nil }
             return square

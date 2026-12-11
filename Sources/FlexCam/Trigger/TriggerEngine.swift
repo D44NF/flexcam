@@ -69,7 +69,7 @@ final class TriggerEngine: ObservableObject {
     @Published private(set) var isWatching = false
     @Published private(set) var progress: Double = 0
     @Published private(set) var personInView = false
-    @Published private(set) var feetInView = false
+    @Published private(set) var upperBodyInFrame = false
     @Published private(set) var recognizedPose: BodybuildingPose?
     @Published private(set) var awaitingReset = false
     @Published private(set) var flashCount = 0
@@ -153,7 +153,7 @@ final class TriggerEngine: ObservableObject {
             if awaitingReset { return .moveToNextPose }
             if !personInView { return .stepIntoFrame }
             if let recognizedPose { return .holdPose(recognizedPose) }
-            if !feetInView { return .stepBack }
+            if !upperBodyInFrame { return .stepBack }
             return .hitPose(onlyRecognized: onlyRecognizedPoses)
         case .coach:
             if awaitingReset { return .moveToNextPose }
@@ -232,7 +232,7 @@ final class TriggerEngine: ObservableObject {
         lastSpokenLine = nil
         progress = 0
         personInView = false
-        feetInView = false
+        upperBodyInFrame = false
     }
 
     // MARK: Running
@@ -314,14 +314,14 @@ final class TriggerEngine: ObservableObject {
         case .handSign:
             confirmSign(sample.peaceSign || sample.handRaised, cooledDown: cooledDown)
         case .flexHold:
-            feetInView = sample.feetInView
+            upperBodyInFrame = sample.upperBodyInFrame
             recognizedPose = poseVote.add(sample.pose)
             let label = recognizedPose?.title
             handleHold(motion: sample.motion, ready: !onlyRecognizedPoses || recognizedPose != nil, cooledDown: cooledDown) { [self] in
                 await capture(label: label)
             }
         case .coach:
-            feetInView = sample.feetInView
+            upperBodyInFrame = sample.upperBodyInFrame
             recognizedPose = poseVote.add(sample.pose)
             let report = sample.personInView
                 ? FormCoach.assess(sample.joints, frameSize: sample.frameSize, pose: recognizedPose)

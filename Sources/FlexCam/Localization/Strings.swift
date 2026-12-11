@@ -176,9 +176,9 @@ extension Strings {
                     ? "Show a peace sign or raise a hand to start a \(countdown)-second countdown"
                     : "Show a peace sign or raise a hand to take a photo"
             case .moveToNextPose: "Got it. Move into your next pose"
-            case .stepIntoFrame: "Step into the frame"
+            case .stepIntoFrame: "Get into the frame"
             case let .holdPose(pose): "\(pose.title). Hold it"
-            case .stepBack: "Step back so your whole body is in frame"
+            case .stepBack: "Move back so your head and arms are in frame"
             case let .hitPose(onlyRecognized):
                 onlyRecognized ? "Hit a mandatory pose and hold it" : "Hit a pose and hold it"
             case let .coachCue(cue): englishCue(cue)
@@ -334,9 +334,9 @@ extension Strings {
                     ? "Zeig ein Peace-Zeichen oder heb eine Hand für einen \(countdown)-Sekunden-Countdown"
                     : "Zeig ein Peace-Zeichen oder heb eine Hand, um ein Foto aufzunehmen"
             case .moveToNextPose: "Hab's. Geh in deine nächste Pose"
-            case .stepIntoFrame: "Stell dich ins Bild"
+            case .stepIntoFrame: "Komm ins Bild"
             case let .holdPose(pose): "\(pose.title). Halten"
-            case .stepBack: "Geh einen Schritt zurück, damit du ganz im Bild bist"
+            case .stepBack: "Rück etwas zurück, damit Kopf und Arme ins Bild passen"
             case let .hitPose(onlyRecognized):
                 onlyRecognized ? "Geh in eine Pflichtpose und halte sie" : "Geh in eine Pose und halte sie"
             case let .coachCue(cue): germanCue(cue)
@@ -437,7 +437,7 @@ extension Strings {
 
     private static func englishCue(_ cue: FormCue) -> String {
         switch cue {
-        case .stepBack: "Step back so your whole body is in frame"
+        case .stepBack: "Move back so your head and arms are in frame"
         case .moveToCenter: "Move to the center of the frame"
         case .hitPose: "Hit a pose"
         case .raiseElbows: "Raise both elbows to shoulder height"
@@ -452,8 +452,8 @@ extension Strings {
 
     private static func germanCue(_ cue: FormCue) -> String {
         switch cue {
-        case .stepBack: "Geh zurück, damit du ganz im Bild bist"
-        case .moveToCenter: "Stell dich in die Bildmitte"
+        case .stepBack: "Rück zurück, damit Kopf und Arme ins Bild passen"
+        case .moveToCenter: "Rück in die Bildmitte"
         case .hitPose: "Geh in eine Pose"
         case .raiseElbows: "Heb beide Ellbogen auf Schulterhöhe"
         case .raiseLeftElbow: "Heb deinen linken Ellbogen"

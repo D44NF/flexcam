@@ -21,12 +21,9 @@ enum FormCoach {
     static func assess(_ j: BodyGeometry.Joints, frameSize: CGSize, pose: BodybuildingPose?) -> FormReport {
         var deductions: [(cue: FormCue, points: Int)] = []
 
-        let face: [VNHumanBodyPoseObservation.JointName] = [.nose, .leftEye, .rightEye, .leftEar, .rightEar]
-        let headVisible = face.contains { j[$0] != nil }
-        let feetVisible = j[.leftAnkle] != nil || j[.rightAnkle] != nil
-        if !headVisible || !feetVisible { deductions.append((.stepBack, 15)) }
-        if let hips = hipCenter(j), frameSize.width > 0 {
-            let x = hips.x / frameSize.width
+        if !BodyGeometry.upperBodyInFrame(j, frameSize: frameSize) { deductions.append((.stepBack, 15)) }
+        if let ls = j[.leftShoulder], let rs = j[.rightShoulder], frameSize.width > 0 {
+            let x = BodyGeometry.midpoint(ls, rs).x / frameSize.width
             if x < 0.3 || x > 0.7 { deductions.append((.moveToCenter, 10)) }
         }
 
@@ -95,10 +92,5 @@ enum FormCoach {
 
     private static func points(for shortfall: CGFloat, scale: CGFloat, cap: Int) -> Int {
         max(5, min(cap, Int((shortfall * scale).rounded())))
-    }
-
-    private static func hipCenter(_ j: BodyGeometry.Joints) -> CGPoint? {
-        if let lh = j[.leftHip], let rh = j[.rightHip] { return BodyGeometry.midpoint(lh, rh) }
-        return j[.root]
     }
 }

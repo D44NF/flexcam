@@ -67,6 +67,28 @@ final class PoseClassifierTests: XCTestCase {
         XCTAssertEqual(PoseClassifier.classify(joints), .sideChest)
     }
 
+    func testSeatedDoubleBicepsWithoutHips() {
+        var joints = body(elbows: (CGPoint(x: 270, y: 700), CGPoint(x: 730, y: 700)),
+                          wrists: (CGPoint(x: 260, y: 880), CGPoint(x: 740, y: 880)))
+        joints[.leftHip] = nil
+        joints[.rightHip] = nil
+        XCTAssertEqual(PoseClassifier.classify(joints), .frontDoubleBiceps)
+    }
+
+    func testSeatedLatSpreadWithHandsBelowTheDesk() {
+        var joints = body(elbows: (CGPoint(x: 250, y: 560), CGPoint(x: 750, y: 560)), wrists: nil)
+        joints[.leftHip] = nil
+        joints[.rightHip] = nil
+        XCTAssertEqual(PoseClassifier.classify(joints), .frontLatSpread)
+    }
+
+    func testArmsRestingOnADeskAreNoLatSpread() {
+        var joints = body(elbows: (CGPoint(x: 380, y: 500), CGPoint(x: 620, y: 500)), wrists: nil)
+        joints[.leftHip] = nil
+        joints[.rightHip] = nil
+        XCTAssertNil(PoseClassifier.classify(joints))
+    }
+
     func testUnclearPoseGetsNoLabel() {
         // One arm up, one arm down: not a mandatory pose.
         let joints = body(elbows: (CGPoint(x: 270, y: 700), CGPoint(x: 610, y: 540)),
